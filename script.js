@@ -1,28 +1,23 @@
-/*
- * PARTICIPANT SEARCH — ArcGIS Feature Service
- *
- * 1. Paste your ArcGIS Feature Layer URL below. It must end in /FeatureServer/0
- *    (or the correct layer number).
- * 2. Set the field names to match the fields in your layer's attribute table.
- * 3. If the layer is secured, see the authentication note below.
- */
+/* ==========================================
+   PARTICIPANT SEARCH
+   ArcGIS Enterprise Feature Service
+========================================== */
 
 const CONFIG = {
-  // Example: "https://your-server.example.com/server/rest/services/Event/FeatureServer/0"
-  FEATURE_LAYER_URL: "https://pims.nectar.org.in/server/rest/services/Hosted/Delegate_student_accommodation_New_List/FeatureServer",
+    FEATURE_SERVER_URL:
+        "https://pims.nectar.org.in/server/rest/services/Hosted/Delegate_student_accommodation_New_List/FeatureServer",
 
-  // These must be the actual ArcGIS field names, not necessarily their aliases.
-  FIELDS: {
-    name: "Name",
-    phone: "Phone_Number",
-    registrationId: "Registration_ID",
-    accommodation: "Accommodation",
-    roomNumber: "Room_Number"
-  },
+    LAYER_ID: 0,
 
-  // Leave empty for a publicly accessible layer.
-  // Do NOT publish a long-lived privileged token in a public GitHub repository.
-  TOKEN: ""
+    // If automatic field detection fails,
+    // enter the exact ArcGIS field names here.
+    FIELDS: {
+        name: null,
+        phone: null,
+        registrationId: null,
+        accommodation: null,
+        roomNumber: null
+    }
 };
 
 const form = document.getElementById("searchForm");
@@ -31,110 +26,326 @@ const button = document.getElementById("searchButton");
 const statusBox = document.getElementById("status");
 const resultsBox = document.getElementById("results");
 
-function setStatus(message, isError = false) {
-  statusBox.textContent = message;
-  statusBox.className = isError ? "status error" : "status";
+let layerURL = "";
+let fields = {};
+
+// Display status
+function setStatus(message, error = false) {
+    statusBox.textContent = message;
+    statusBox.className = error ? "status error" : "status";
 }
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
-  })[char]);
+// Escape HTML
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
 }
 
-function quoteSql(value) {
-  // Escape apostrophes for an ArcGIS SQL string literal.
-  return String(value).replace(/'/g, "''");
-}
+// ArcGIS REST API request
+async function arcgisRequest(url, params = {}) {
 
-function renderRecord(attributes) {
-  const f = CONFIG.FIELDS;
-  const name = attributes[f.name] ?? "Participant";
-  const rows = [
-    ["Phone number", attributes[f.phone]],
-    ["Registration ID", attributes[f.registrationId]],
-    ["Accommodation", attributes[f.accommodation]],
-    ["Room number", attributes[f.roomNumber]]
-  ];
+    const query = new URLSearchParams({
+        f: "json",
+        ...params
+    });
 
-  const details = rows.map(([label, value]) => `
-    <div>
-      <span class="detail-label">${escapeHtml(label)}</span>
-      <span class="detail-value">${escapeHtml(value || "Not available")}</span>
-    </div>
-  `).join("");
+    const response = await fetch(`${url}?${query}`);
 
-  return `
-    <article class="result-card">
-      <h2>${escapeHtml(name)}</h2>
-      <div class="details">${details}</div>
-    </article>
-  `;
-}
-
-async function searchParticipants(searchTerm) {
-  if (!CONFIG.FEATURE_LAYER_URL ||
-      CONFIG.FEATURE_LAYER_URL.includes("PASTE_YOUR")) {
-    throw new Error("Add your ArcGIS Feature Layer URL in script.js first.");
-  }
-
-  const f = CONFIG.FIELDS;
-  const term = quoteSql(searchTerm.trim());
-  const where = `(${f.name} LIKE '%${term}%') OR (${f.phone} = '${term}')`;
-
-  const params = new URLSearchParams({
-    f: "json",
-    where,
-    outFields: [
-      f.name, f.phone, f.registrationId, f.accommodation, f.roomNumber
-    ].join(","),
-    returnGeometry: "false",
-    resultRecordCount: "50"
-  });
-
-  if (CONFIG.TOKEN) params.set("token", CONFIG.TOKEN);
-
-  const url = `${CONFIG.FEATURE_LAYER_URL.replace(/\/$/, "")}/query?${params}`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`ArcGIS request failed (${response.status}).`);
-
-  const data = await response.json();
-  if (data.error) {
-    throw new Error(data.error.message || "ArcGIS returned an error.");
-  }
-  return data.features || [];
-}
-
-form.addEventListener("submit", async event => {
-  event.preventDefault();
-  const term = input.value.trim();
-  resultsBox.innerHTML = "";
-
-  if (!term) {
-    setStatus("Please enter a name or phone number.", true);
-    return;
-  }
-
-  button.disabled = true;
-  button.textContent = "Searching…";
-  setStatus("Searching participant records…");
-
-  try {
-    const features = await searchParticipants(term);
-    if (features.length === 0) {
-      setStatus("No matching participant was found.");
-      return;
+    if (!response.ok) {
+        throw new Error("ArcGIS server connection failed.");
     }
 
-    resultsBox.innerHTML = features
-      .map(feature => renderRecord(feature.attributes || {}))
-      .join("");
-    setStatus(`${features.length} matching record${features.length === 1 ? "" : "s"} found.`);
-  } catch (error) {
+    const data = await response.json();
+
+    if (data.error) {
+        throw new Error(data.error.message);
+    }
+
+    return data;
+}
+
+// Normalize field names
+function normalize(value) {
+    return String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+}
+
+// Find fields automatically
+function detectField(layerFields, candidates, configured) {
+
+    if (configured) {
+        return layerFields.find(
+            f => f.name.toLowerCase() === configured.toLowerCase()
+        )?.name || configured;
+    }
+
+    const match = layerFields.find(f => {
+        const name = normalize(f.name);
+        const alias = normalize(f.alias);
+
+        return candidates.some(c =>
+            name === normalize(c) ||
+            alias === normalize(c)
+        );
+    });
+
+    if (match) return match.name;
+
+    return layerFields.find(f => {
+        const combined = normalize(f.name + f.alias);
+
+        return candidates.some(c =>
+            combined.includes(normalize(c))
+        );
+    })?.name || null;
+}
+
+// Initialize ArcGIS layer
+async function initializeLayer() {
+
+    setStatus("Connecting to ArcGIS database...");
+
+    const service = await arcgisRequest(
+        CONFIG.FEATURE_SERVER_URL
+    );
+
+    if (!service.layers || service.layers.length === 0) {
+        throw new Error("No feature layers found.");
+    }
+
+    const layer = service.layers.find(
+        l => l.id === CONFIG.LAYER_ID
+    );
+
+    if (!layer) {
+        throw new Error("Configured layer ID was not found.");
+    }
+
+    layerURL =
+        CONFIG.FEATURE_SERVER_URL + "/" + layer.id;
+
+    const metadata = await arcgisRequest(layerURL);
+
+    const layerFields = metadata.fields || [];
+
+    fields = {
+        name: detectField(
+            layerFields,
+            ["name", "studentname", "delegatename",
+             "participantname", "fullname"],
+            CONFIG.FIELDS.name
+        ),
+
+        phone: detectField(
+            layerFields,
+            ["phone", "phonenumber", "mobileno",
+             "mobilenumber", "contactnumber"],
+            CONFIG.FIELDS.phone
+        ),
+
+        registrationId: detectField(
+            layerFields,
+            ["registrationid", "registrationnumber",
+             "regid", "delegateid", "studentid"],
+            CONFIG.FIELDS.registrationId
+        ),
+
+        accommodation: detectField(
+            layerFields,
+            ["accommodation", "accommodationtype",
+             "hostel", "stay"],
+            CONFIG.FIELDS.accommodation
+        ),
+
+        roomNumber: detectField(
+            layerFields,
+            ["roomnumber", "roomno", "room",
+             "allottedroom"],
+            CONFIG.FIELDS.roomNumber
+        )
+    };
+
+    if (!fields.name && !fields.phone) {
+        const available = layerFields
+            .map(f => f.name + " (" + f.alias + ")")
+            .join(", ");
+
+        throw new Error(
+            "Name/phone fields not detected. Available fields: " +
+            available
+        );
+    }
+
+    console.log("Connected layer:", layer.name);
+    console.log("Detected fields:", fields);
+
+    setStatus(
+        "Connected successfully! Search participants below."
+    );
+}
+
+// Search participant
+async function searchParticipant(searchValue) {
+
+    if (!layerURL) {
+        await initializeLayer();
+    }
+
+    const value = searchValue.replace(/'/g, "''");
+
+    const conditions = [];
+
+    if (fields.name) {
+        conditions.push(
+            `${fields.name} LIKE '%${value}%'`
+        );
+    }
+
+    if (fields.phone) {
+        conditions.push(
+            `${fields.phone} = '${value}'`
+        );
+    }
+
+    const where = conditions.join(" OR ");
+
+    const outFields = Object.values(fields)
+        .filter(Boolean)
+        .join(",");
+
+    const data = await arcgisRequest(
+        layerURL + "/query",
+        {
+            where: where,
+            outFields: outFields || "*",
+            returnGeometry: "false",
+            resultRecordCount: 50
+        }
+    );
+
+    return data.features || [];
+}
+
+// Display results
+function displayResults(features) {
+
+    resultsBox.innerHTML = features.map(feature => {
+
+        const a = feature.attributes;
+
+        function getValue(key) {
+            return fields[key]
+                ? a[fields[key]] ?? "Not available"
+                : "Not available";
+        }
+
+        return `
+            <article class="result-card">
+
+                <h2>${escapeHTML(getValue("name"))}</h2>
+
+                <div class="details">
+
+                    <div>
+                        <span class="detail-label">
+                            Phone Number
+                        </span>
+                        <span class="detail-value">
+                            ${escapeHTML(getValue("phone"))}
+                        </span>
+                    </div>
+
+                    <div>
+                        <span class="detail-label">
+                            Registration ID
+                        </span>
+                        <span class="detail-value">
+                            ${escapeHTML(getValue("registrationId"))}
+                        </span>
+                    </div>
+
+                    <div>
+                        <span class="detail-label">
+                            Accommodation
+                        </span>
+                        <span class="detail-value">
+                            ${escapeHTML(getValue("accommodation"))}
+                        </span>
+                    </div>
+
+                    <div>
+                        <span class="detail-label">
+                            Room Number
+                        </span>
+                        <span class="detail-value">
+                            ${escapeHTML(getValue("roomNumber"))}
+                        </span>
+                    </div>
+
+                </div>
+
+            </article>
+        `;
+
+    }).join("");
+}
+
+// Search button event
+form.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const searchValue = input.value.trim();
+
+    if (!searchValue) {
+        setStatus("Enter a name or phone number.", true);
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Searching...";
+
+    resultsBox.innerHTML = "";
+
+    try {
+
+        setStatus("Searching participant records...");
+
+        const features = await searchParticipant(searchValue);
+
+        if (features.length === 0) {
+            setStatus("No matching participant found.");
+            return;
+        }
+
+        displayResults(features);
+
+        setStatus(
+            features.length + " participant record(s) found."
+        );
+
+    } catch (error) {
+
+        console.error(error);
+        setStatus(error.message, true);
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "Search";
+
+    }
+
+});
+
+// Automatically connect when webpage opens
+initializeLayer().catch(error => {
     console.error(error);
-    setStatus(error.message || "Something went wrong while searching.", true);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Search";
-  }
+    setStatus(error.message, true);
 });
