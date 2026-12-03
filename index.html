@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Participant Search</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="page">
+    <section class="search-panel">
+      <div class="eyebrow">EVENT PARTICIPANT PORTAL</div>
+      <h1>Participant Search</h1>
+      <p class="intro">Search using a participant's name or registered phone number.</p>
+
+      <form id="searchForm" class="search-form">
+        <label for="searchInput">Name or phone number</label>
+        <div class="search-row">
+          <input id="searchInput" type="search"
+                 placeholder="Enter name or phone number"
+                 autocomplete="off" required />
+          <button id="searchButton" type="submit">Search</button>
+        </div>
+      </form>
+
+      <div id="status" class="status" role="status" aria-live="polite">
+        Enter a name or phone number to find participant details.
+      </div>
+      <section id="results" class="results" aria-live="polite"></section>
+    </section>
+    <footer>Participant information is retrieved from the event's ArcGIS layer.</footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
