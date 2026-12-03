@@ -1,351 +1,950 @@
-/* ==========================================
-   PARTICIPANT SEARCH
-   ArcGIS Enterprise Feature Service
-========================================== */
+
+/* =========================================================
+   NECTAR PARTICIPANT INFORMATION PORTAL
+   Single ArcGIS Feature Layer
+========================================================= */
 
 const CONFIG = {
-    FEATURE_SERVER_URL:
+    serviceUrl:
         "https://pims.nectar.org.in/server/rest/services/Hosted/Delegate_student_accommodation_New_List/FeatureServer",
 
-    LAYER_ID: 0,
+    portalUrl: "https://pims.nectar.org.in/portal",
 
-    // If automatic field detection fails,
-    // enter the exact ArcGIS field names here.
-    FIELDS: {
-        name: null,
-        phone: null,
-        registrationId: null,
-        accommodation: null,
-        roomNumber: null
+    // Enter OAuth Client ID if using a private layer.
+    // Leave blank for a public layer.
+    clientId: "",
+
+    suggestionsLimit: 30,
+
+    // Enter exact ArcGIS field names here if automatic
+    // field detection does not identify them correctly.
+    fields: {
+        name: "",
+        affiliation: "",
+        contact: "",
+        arrivalDateTime: "",
+        arrivalDestination: "",
+        hotelAccommodation: "",
+        checkInDate: "",
+        checkOutDate: "",
+        departureDateTime: "",
+        dropLocation: "",
+        liaisonOfficer: "",
+        liaisonOfficerContact: ""
     }
 };
 
-const form = document.getElementById("searchForm");
-const input = document.getElementById("searchInput");
-const button = document.getElementById("searchButton");
-const statusBox = document.getElementById("status");
-const resultsBox = document.getElementById("results");
 
-let layerURL = "";
-let fields = {};
+/* =========================================================
+   HTML ELEMENTS
+========================================================= */
 
-// Display status
-function setStatus(message, error = false) {
-    statusBox.textContent = message;
-    statusBox.className = error ? "status error" : "status";
-}
+const $ = id => document.getElementById(id);
 
-// Escape HTML
-function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-    })[char]);
-}
+const ui = {
+    input: $("searchInput"),
+    phoneMode: $("phoneMode"),
+    nameMode: $("nameMode"),
+    label: $("searchLabel"),
+    helper: $("helperText"),
+    status: $("status"),
+    suggestionPanel: $("suggestionPanel"),
+    suggestionTitle: $("suggestionTitle"),
+    suggestionCount: $("suggestionCount"),
+    suggestions: $("suggestions"),
+    detailsSection: $("detailsSection"),
+    recordCard: $("recordCard"),
+    backButton: $("backButton")
+};
 
-// ArcGIS REST API request
-async function arcgisRequest(url, params = {}) {
 
-    const query = new URLSearchParams({
-        f: "json",
-        ...params
+/* =========================================================
+   FIELD DISPLAY ORDER
+========================================================= */
+
+const FIELD_DEFINITIONS = [
+    {
+        key: "name",
+        label: "Name",
+        candidates: ["name", "participant_name", "delegate_name", "student_name", "full_name"]
+    },
+    {
+        key: "affiliation",
+        label: "Affiliation",
+        candidates: ["affiliation", "organisation", "organization", "institution"]
+    },
+    {
+        key: "contact",
+        label: "Contact number",
+        candidates: ["contact_number", "contact_no", "mobile_number", "mobile_no", "phone_number", "phone", "mobile", "contact"]
+    },
+    {
+        key: "arrivalDateTime",
+        label: "Arrival date and time",
+        candidates: ["arrival_date_and_time", "arrival_datetime", "arrival_date_time", "arrival"]
+    },
+    {
+        key: "arrivalDestination",
+        label: "Arrival Destination",
+        candidates: ["arrival_destination", "arrival_location", "arrival_place"]
+    },
+    {
+        key: "hotelAccommodation",
+        label: "Hotel accommodation",
+        candidates: ["hotel_accommodation", "accommodation", "hotel", "hotel_name"]
+    },
+    {
+        key: "checkInDate",
+        label: "Check-in date",
+        candidates: ["check_in_date", "checkin_date", "check_in", "checkin"]
+    },
+    {
+        key: "checkOutDate",
+        label: "Check-out date",
+        candidates: ["check_out_date", "checkout_date", "check_out", "checkout"]
+    },
+    {
+        key: "departureDateTime",
+        label: "Departure date and time",
+        candidates: ["departure_date_and_time", "departure_datetime", "departure_date_time", "departure"]
+    },
+    {
+        key: "dropLocation",
+        label: "Drop Location (For Departure)",
+        candidates: ["drop_location", "departure_drop_location", "departure_location", "drop"]
+    },
+    {
+        key: "liaisonOfficer",
+        label: "Liaison Officer",
+        candidates: ["liaison_officer", "liason_officer", "liaison", "liason"]
+    },
+    {
+        key: "liaisonOfficerContact",
+        label: "Liaison Officer Contact",
+        candidates: ["liaison_officer_contact", "liason_officer_contact", "liaison_contact", "liason_contact"]
+    }
+];
+
+
+/* =========================================================
+   APPLICATION STATE
+========================================================= */
+
+let esriRequest;
+let IdentityManager;
+let OAuthInfo;
+
+let activeLayerUrl = null;
+let layerMetadata = null;
+let layerFields = [];
+let objectIdField = null;
+
+let resolvedFields = {};
+
+let mode = "phone";
+let debounceTimer = null;
+let requestSequence = 0;
+
+
+/* =========================================================
+   INITIALISE ARCGIS
+========================================================= */
+
+require([
+    "esri/request",
+    "esri/identity/IdentityManager",
+    "esri/identity/OAuthInfo"
+], function (requestModule, identityModule, oauthModule) {
+
+    esriRequest = requestModule;
+    IdentityManager = identityModule;
+    OAuthInfo = oauthModule;
+
+    initialiseLayer().catch(showError);
+
+});
+
+
+/* =========================================================
+   EVENT LISTENERS
+========================================================= */
+
+ui.phoneMode.addEventListener("click", () => setMode("phone"));
+
+ui.nameMode.addEventListener("click", () => setMode("name"));
+
+ui.input.addEventListener("input", handleInput);
+
+ui.input.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        runSearch();
+    }
+});
+
+ui.backButton.addEventListener("click", () => {
+
+    ui.detailsSection.hidden = true;
+    ui.suggestionPanel.hidden = false;
+
+    ui.input.focus();
+
+});
+
+
+/* =========================================================
+   ARCGIS AUTHENTICATION
+========================================================= */
+
+async function ensureAuthentication() {
+
+    if (!CONFIG.clientId) return;
+
+    const oauthInfo = new OAuthInfo({
+        appId: CONFIG.clientId,
+        portalUrl: CONFIG.portalUrl,
+        popup: true
     });
 
-    const response = await fetch(`${url}?${query}`);
+    IdentityManager.registerOAuthInfos([oauthInfo]);
 
-    if (!response.ok) {
-        throw new Error("ArcGIS server connection failed.");
-    }
-
-    const data = await response.json();
-
-    if (data.error) {
-        throw new Error(data.error.message);
-    }
-
-    return data;
-}
-
-// Normalize field names
-function normalize(value) {
-    return String(value || "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "");
-}
-
-// Find fields automatically
-function detectField(layerFields, candidates, configured) {
-
-    if (configured) {
-        return layerFields.find(
-            f => f.name.toLowerCase() === configured.toLowerCase()
-        )?.name || configured;
-    }
-
-    const match = layerFields.find(f => {
-        const name = normalize(f.name);
-        const alias = normalize(f.alias);
-
-        return candidates.some(c =>
-            name === normalize(c) ||
-            alias === normalize(c)
-        );
-    });
-
-    if (match) return match.name;
-
-    return layerFields.find(f => {
-        const combined = normalize(f.name + f.alias);
-
-        return candidates.some(c =>
-            combined.includes(normalize(c))
-        );
-    })?.name || null;
-}
-
-// Initialize ArcGIS layer
-async function initializeLayer() {
-
-    setStatus("Connecting to ArcGIS database...");
-
-    const service = await arcgisRequest(
-        CONFIG.FEATURE_SERVER_URL
-    );
-
-    if (!service.layers || service.layers.length === 0) {
-        throw new Error("No feature layers found.");
-    }
-
-    const layer = service.layers.find(
-        l => l.id === CONFIG.LAYER_ID
-    );
-
-    if (!layer) {
-        throw new Error("Configured layer ID was not found.");
-    }
-
-    layerURL =
-        CONFIG.FEATURE_SERVER_URL + "/" + layer.id;
-
-    const metadata = await arcgisRequest(layerURL);
-
-    const layerFields = metadata.fields || [];
-
-    fields = {
-        name: detectField(
-            layerFields,
-            ["name", "studentname", "delegatename",
-             "participantname", "fullname"],
-            CONFIG.FIELDS.name
-        ),
-
-        phone: detectField(
-            layerFields,
-            ["phone", "phonenumber", "mobileno",
-             "mobilenumber", "contactnumber"],
-            CONFIG.FIELDS.phone
-        ),
-
-        registrationId: detectField(
-            layerFields,
-            ["registrationid", "registrationnumber",
-             "regid", "delegateid", "studentid"],
-            CONFIG.FIELDS.registrationId
-        ),
-
-        accommodation: detectField(
-            layerFields,
-            ["accommodation", "accommodationtype",
-             "hostel", "stay"],
-            CONFIG.FIELDS.accommodation
-        ),
-
-        roomNumber: detectField(
-            layerFields,
-            ["roomnumber", "roomno", "room",
-             "allottedroom"],
-            CONFIG.FIELDS.roomNumber
-        )
-    };
-
-    if (!fields.name && !fields.phone) {
-        const available = layerFields
-            .map(f => f.name + " (" + f.alias + ")")
-            .join(", ");
-
-        throw new Error(
-            "Name/phone fields not detected. Available fields: " +
-            available
-        );
-    }
-
-    console.log("Connected layer:", layer.name);
-    console.log("Detected fields:", fields);
-
-    setStatus(
-        "Connected successfully! Search participants below."
-    );
-}
-
-// Search participant
-async function searchParticipant(searchValue) {
-
-    if (!layerURL) {
-        await initializeLayer();
-    }
-
-    const value = searchValue.replace(/'/g, "''");
-
-    const conditions = [];
-
-    if (fields.name) {
-        conditions.push(
-            `${fields.name} LIKE '%${value}%'`
-        );
-    }
-
-    if (fields.phone) {
-        conditions.push(
-            `${fields.phone} = '${value}'`
-        );
-    }
-
-    const where = conditions.join(" OR ");
-
-    const outFields = Object.values(fields)
-        .filter(Boolean)
-        .join(",");
-
-    const data = await arcgisRequest(
-        layerURL + "/query",
-        {
-            where: where,
-            outFields: outFields || "*",
-            returnGeometry: "false",
-            resultRecordCount: 50
-        }
-    );
-
-    return data.features || [];
-}
-
-// Display results
-function displayResults(features) {
-
-    resultsBox.innerHTML = features.map(feature => {
-
-        const a = feature.attributes;
-
-        function getValue(key) {
-            return fields[key]
-                ? a[fields[key]] ?? "Not available"
-                : "Not available";
-        }
-
-        return `
-            <article class="result-card">
-
-                <h2>${escapeHTML(getValue("name"))}</h2>
-
-                <div class="details">
-
-                    <div>
-                        <span class="detail-label">
-                            Phone Number
-                        </span>
-                        <span class="detail-value">
-                            ${escapeHTML(getValue("phone"))}
-                        </span>
-                    </div>
-
-                    <div>
-                        <span class="detail-label">
-                            Registration ID
-                        </span>
-                        <span class="detail-value">
-                            ${escapeHTML(getValue("registrationId"))}
-                        </span>
-                    </div>
-
-                    <div>
-                        <span class="detail-label">
-                            Accommodation
-                        </span>
-                        <span class="detail-value">
-                            ${escapeHTML(getValue("accommodation"))}
-                        </span>
-                    </div>
-
-                    <div>
-                        <span class="detail-label">
-                            Room Number
-                        </span>
-                        <span class="detail-value">
-                            ${escapeHTML(getValue("roomNumber"))}
-                        </span>
-                    </div>
-
-                </div>
-
-            </article>
-        `;
-
-    }).join("");
-}
-
-// Search button event
-form.addEventListener("submit", async function(event) {
-
-    event.preventDefault();
-
-    const searchValue = input.value.trim();
-
-    if (!searchValue) {
-        setStatus("Enter a name or phone number.", true);
-        return;
-    }
-
-    button.disabled = true;
-    button.textContent = "Searching...";
-
-    resultsBox.innerHTML = "";
+    const sharingURL =
+        CONFIG.portalUrl.replace(/\/$/, "") + "/sharing";
 
     try {
 
-        setStatus("Searching participant records...");
-
-        const features = await searchParticipant(searchValue);
-
-        if (features.length === 0) {
-            setStatus("No matching participant found.");
-            return;
-        }
-
-        displayResults(features);
-
-        setStatus(
-            features.length + " participant record(s) found."
-        );
+        await IdentityManager.checkSignInStatus(sharingURL);
 
     } catch (error) {
 
-        console.error(error);
-        setStatus(error.message, true);
-
-    } finally {
-
-        button.disabled = false;
-        button.textContent = "Search";
+        await IdentityManager.getCredential(sharingURL);
 
     }
 
-});
+}
 
-// Automatically connect when webpage opens
-initializeLayer().catch(error => {
-    console.error(error);
-    setStatus(error.message, true);
-});
+
+/* =========================================================
+   ARCGIS REST REQUEST
+========================================================= */
+
+async function arcgisJson(url, query = {}) {
+
+    const response = await esriRequest(url, {
+        query: {
+            ...query,
+            f: "json"
+        },
+        responseType: "json"
+    });
+
+    const data = response.data;
+
+    if (data?.error) {
+        throw new Error(
+            data.error.message || "ArcGIS request failed."
+        );
+    }
+
+    return data;
+
+}
+
+
+/* =========================================================
+   CONNECT TO FEATURE LAYER
+========================================================= */
+
+async function initialiseLayer() {
+
+    setStatus("Connecting to participant database...", "");
+
+    await ensureAuthentication();
+
+    const serviceUrl = CONFIG.serviceUrl.replace(/\/$/, "");
+
+    const serviceInfo = await arcgisJson(serviceUrl);
+
+    let layers = serviceInfo.layers || [];
+
+    if (!layers.length && serviceInfo.tables?.length) {
+        layers = serviceInfo.tables;
+    }
+
+    if (!layers.length) {
+        throw new Error("No layer found in the Feature Service.");
+    }
+
+    let selectedLayer = null;
+
+    for (const layer of layers) {
+
+        const layerUrl = `${serviceUrl}/${layer.id}`;
+
+        const metadata = await arcgisJson(layerUrl);
+
+        if (metadata.fields?.length) {
+
+            selectedLayer = {
+                url: layerUrl,
+                metadata,
+                fields: metadata.fields
+            };
+
+            break;
+
+        }
+
+    }
+
+    if (!selectedLayer) {
+        throw new Error("Unable to read Feature Layer fields.");
+    }
+
+    activeLayerUrl = selectedLayer.url;
+    layerMetadata = selectedLayer.metadata;
+    layerFields = selectedLayer.fields;
+
+    objectIdField =
+        layerMetadata.objectIdField ||
+        layerMetadata.objectIdFieldName ||
+        layerFields.find(
+            field => field.type === "esriFieldTypeOID"
+        )?.name;
+
+    resolveDisplayFields();
+
+    if (!resolvedFields.name) {
+        throw new Error(
+            "Name field not identified. Configure CONFIG.fields.name."
+        );
+    }
+
+    if (!resolvedFields.contact) {
+        throw new Error(
+            "Contact number field not identified. Configure CONFIG.fields.contact."
+        );
+    }
+
+    setStatus(
+        "Database connected successfully. You can now search.",
+        "success"
+    );
+
+}
+
+
+/* =========================================================
+   AUTOMATIC FIELD DETECTION
+========================================================= */
+
+function normalizeField(value) {
+
+    return String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+
+}
+
+
+function findLayerField(configured, candidates) {
+
+    if (configured) {
+
+        return layerFields.find(
+            field => field.name.toLowerCase() === configured.toLowerCase()
+        ) || null;
+
+    }
+
+    const names = candidates.map(normalizeField);
+
+    for (const candidate of names) {
+
+        const match = layerFields.find(
+            field => normalizeField(field.name) === candidate
+        );
+
+        if (match) return match;
+
+    }
+
+    for (const candidate of names) {
+
+        const match = layerFields.find(
+            field => normalizeField(field.alias) === candidate
+        );
+
+        if (match) return match;
+
+    }
+
+    return null;
+
+}
+
+
+function resolveDisplayFields() {
+
+    resolvedFields = {};
+
+    FIELD_DEFINITIONS.forEach(definition => {
+
+        resolvedFields[definition.key] = findLayerField(
+            CONFIG.fields[definition.key],
+            definition.candidates
+        );
+
+    });
+
+}
+
+
+/* =========================================================
+   SEARCH MODE
+========================================================= */
+
+function setMode(nextMode) {
+
+    mode = nextMode;
+
+    const isPhone = mode === "phone";
+
+    ui.phoneMode.classList.toggle("active", isPhone);
+    ui.nameMode.classList.toggle("active", !isPhone);
+
+    ui.label.textContent = isPhone
+        ? "Registered Mobile Number"
+        : "Participant Name";
+
+    ui.input.placeholder = isPhone
+        ? "Enter 10-digit mobile number"
+        : "Start typing participant name";
+
+    ui.helper.textContent = isPhone
+        ? "Enter your complete 10-digit registered mobile number."
+        : "Enter the first name or full name to see suggestions.";
+
+    ui.input.value = "";
+
+    clearSuggestions();
+
+    setStatus("", "");
+
+    ui.input.focus();
+
+}
+
+
+/* =========================================================
+   INPUT HANDLING
+========================================================= */
+
+function handleInput() {
+
+    clearTimeout(debounceTimer);
+
+    const value = ui.input.value.trim();
+
+    ui.detailsSection.hidden = true;
+
+    if (mode === "phone") {
+
+        const digits = value.replace(/\D/g, "");
+
+        if (digits.length !== 10) {
+
+            clearSuggestions();
+
+            if (digits.length > 0) {
+                setStatus(
+                    "Please enter the complete 10-digit mobile number.",
+                    "error"
+                );
+            } else {
+                setStatus("", "");
+            }
+
+            return;
+
+        }
+
+    } else if (!value) {
+
+        clearSuggestions();
+        setStatus("", "");
+
+        return;
+
+    }
+
+    debounceTimer = setTimeout(runSearch, 300);
+
+}
+
+
+/* =========================================================
+   SEARCH PARTICIPANTS
+========================================================= */
+
+async function runSearch() {
+
+    if (!activeLayerUrl) {
+        setStatus("Please wait. Database is connecting...", "");
+        return;
+    }
+
+    const value = ui.input.value.trim();
+
+    if (!value) {
+        setStatus("Please enter a search value.", "error");
+        return;
+    }
+
+    const isPhone = mode === "phone";
+
+    const digits = value.replace(/\D/g, "");
+
+    if (isPhone && digits.length !== 10) {
+
+        clearSuggestions();
+
+        setStatus(
+            "Please enter exactly 10 digits.",
+            "error"
+        );
+
+        return;
+
+    }
+
+    const sequence = ++requestSequence;
+
+    const searchField = isPhone
+        ? resolvedFields.contact
+        : resolvedFields.name;
+
+    let whereClause;
+
+    if (isPhone) {
+
+        whereClause = buildPhoneWhereClause(searchField, digits);
+
+    } else {
+
+        whereClause =
+            `UPPER(${searchField.name}) LIKE UPPER('${escapeSQL(value)}%')`;
+
+    }
+
+    setStatus("Searching participants...", "");
+
+    showSuggestionPanel();
+
+    try {
+
+        const result = await arcgisJson(
+            `${activeLayerUrl}/query`,
+            {
+                where: whereClause,
+                outFields: [
+                    objectIdField,
+                    resolvedFields.name.name
+                ].filter(Boolean).join(","),
+
+                returnGeometry: false,
+
+                orderByFields:
+                    `${resolvedFields.name.name} ASC`,
+
+                resultRecordCount: CONFIG.suggestionsLimit
+            }
+        );
+
+        if (sequence !== requestSequence) return;
+
+        let features = result.features || [];
+
+        if (isPhone) {
+
+            features = features.filter(feature => {
+
+                const stored = String(
+                    feature.attributes[searchField.name] ?? ""
+                ).replace(/\D/g, "");
+
+                return stored === digits;
+
+            });
+
+        } else {
+
+            features = features.filter(feature => {
+
+                const name = String(
+                    feature.attributes[searchField.name] ?? ""
+                ).toLowerCase();
+
+                return name.startsWith(value.toLowerCase());
+
+            });
+
+        }
+
+        renderSuggestions(features);
+
+        if (!features.length) {
+
+            setStatus(
+                "No matching participant found. Please check your details.",
+                "error"
+            );
+
+        } else {
+
+            setStatus(
+                "Select the participant's name to view the details.",
+                "success"
+            );
+
+        }
+
+    } catch (error) {
+
+        if (sequence === requestSequence) {
+            showError(error);
+        }
+
+    }
+
+}
+
+
+function buildPhoneWhereClause(field, digits) {
+
+    const numericTypes = [
+        "esriFieldTypeInteger",
+        "esriFieldTypeSmallInteger",
+        "esriFieldTypeDouble",
+        "esriFieldTypeSingle",
+        "esriFieldTypeBigInteger"
+    ];
+
+    if (numericTypes.includes(field.type)) {
+        return `${field.name} = ${Number(digits)}`;
+    }
+
+    return `${field.name} = '${escapeSQL(digits)}'`;
+
+}
+
+
+function escapeSQL(value) {
+
+    return String(value).replace(/'/g, "''");
+
+}
+
+
+/* =========================================================
+   SUGGESTION LIST
+========================================================= */
+
+function showSuggestionPanel() {
+
+    ui.suggestionPanel.hidden = false;
+
+    ui.suggestionTitle.textContent = "Matching Participants";
+
+    ui.suggestionCount.textContent = "";
+
+    ui.suggestions.replaceChildren();
+
+}
+
+
+function clearSuggestions() {
+
+    ui.suggestions.replaceChildren();
+
+    ui.suggestionPanel.hidden = true;
+
+    ui.detailsSection.hidden = true;
+
+}
+
+
+function renderSuggestions(features) {
+
+    showSuggestionPanel();
+
+    ui.suggestionCount.textContent =
+        `${features.length} ${features.length === 1 ? "match" : "matches"}`;
+
+    if (!features.length) {
+
+        const empty = document.createElement("p");
+
+        empty.className = "no-suggestions";
+
+        empty.textContent = "No matching participant found.";
+
+        ui.suggestions.appendChild(empty);
+
+        return;
+
+    }
+
+    features.forEach(feature => {
+
+        const attributes = feature.attributes;
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+
+        button.className = "suggestion";
+
+        const name = document.createElement("span");
+
+        name.className = "suggestion-name";
+
+        name.textContent =
+            attributes[resolvedFields.name.name] ||
+            "Name not available";
+
+        const arrow = document.createElement("span");
+
+        arrow.className = "suggestion-arrow";
+
+        arrow.textContent = "›";
+
+        // IMPORTANT:
+        // Contact number is NOT displayed.
+        // Object ID is NOT displayed.
+
+        button.append(name, arrow);
+
+        button.addEventListener("click", () => {
+
+            const objectId = attributes[objectIdField];
+
+            fetchAndDisplayRecord(objectId);
+
+        });
+
+        ui.suggestions.appendChild(button);
+
+    });
+
+}
+
+
+/* =========================================================
+   FETCH COMPLETE PARTICIPANT RECORD
+========================================================= */
+
+async function fetchAndDisplayRecord(objectId) {
+
+    try {
+
+        setStatus(
+            "Retrieving participant information...",
+            ""
+        );
+
+        const result = await arcgisJson(
+            `${activeLayerUrl}/query`,
+            {
+                where:
+                    `${objectIdField} = ${Number(objectId)}`,
+
+                outFields: "*",
+
+                returnGeometry: false
+            }
+        );
+
+        const feature = result.features?.[0];
+
+        if (!feature) {
+            throw new Error("Participant record not found.");
+        }
+
+        renderParticipantDetails(feature.attributes);
+
+        ui.suggestionPanel.hidden = true;
+
+        ui.detailsSection.hidden = false;
+
+        setStatus(
+            "Participant information retrieved successfully.",
+            "success"
+        );
+
+        ui.detailsSection.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+    } catch (error) {
+
+        showError(error);
+
+    }
+
+}
+
+
+/* =========================================================
+   DISPLAY PARTICIPANT INFORMATION
+========================================================= */
+
+function renderParticipantDetails(attributes) {
+
+    ui.recordCard.replaceChildren();
+
+    const heading = document.createElement("div");
+
+    heading.className = "record-top";
+
+    const title = document.createElement("h3");
+
+    title.textContent =
+        getFieldValue(attributes, "name") ||
+        "Participant Information";
+
+    const subtitle = document.createElement("p");
+
+    subtitle.textContent =
+        "Participant accommodation and registration details";
+
+    heading.append(title, subtitle);
+
+    const grid = document.createElement("div");
+
+    grid.className = "field-grid";
+
+    // EXACT DISPLAY ORDER REQUESTED
+
+    FIELD_DEFINITIONS.forEach(definition => {
+
+        const field = resolvedFields[definition.key];
+
+        const rawValue = field
+            ? attributes[field.name]
+            : null;
+
+        const item = document.createElement("div");
+
+        item.className = "field-item";
+
+        const label = document.createElement("span");
+
+        label.className = "field-name";
+
+        label.textContent = definition.label;
+
+        const value = document.createElement("span");
+
+        value.className = "field-value";
+
+        value.textContent = formatFieldValue(rawValue, field);
+
+        item.append(label, value);
+
+        grid.appendChild(item);
+
+    });
+
+    ui.recordCard.append(heading, grid);
+
+}
+
+
+function getFieldValue(attributes, key) {
+
+    const field = resolvedFields[key];
+
+    if (!field) return "";
+
+    return formatFieldValue(
+        attributes[field.name],
+        field
+    );
+
+}
+
+
+/* =========================================================
+   FORMAT VALUES
+========================================================= */
+
+function formatFieldValue(value, field) {
+
+    if (
+        value === null ||
+        value === undefined ||
+        String(value).trim() === ""
+    ) {
+
+        return "Data not available";
+
+    }
+
+    if (
+        field?.type === "esriFieldTypeDate" &&
+        typeof value === "number"
+    ) {
+
+        const date = new Date(value);
+
+        if (!Number.isNaN(date.getTime())) {
+
+            return date.toLocaleString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit"
+            });
+
+        }
+
+    }
+
+    return String(value);
+
+}
+
+
+/* =========================================================
+   STATUS AND ERROR HANDLING
+========================================================= */
+
+function setStatus(message, type = "") {
+
+    ui.status.hidden = !message;
+
+    ui.status.textContent = message;
+
+    ui.status.className =
+        "status" + (type ? ` ${type}` : "");
+
+}
+
+
+function showError(error) {
+
+    console.error(
+        "NECTAR Participant Portal:",
+        error
+    );
+
+    setStatus(
+        error?.message ||
+        "Unable to retrieve information. Please try again.",
+        "error"
+    );
+
+}
