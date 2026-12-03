@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>NECTAR Participant Information Portal</title>
+    <title>NECTAR | Participant Information Portal</title>
 
     <!-- ArcGIS API CSS -->
     <link
@@ -16,14 +16,13 @@
 
     <!-- Main Stylesheet -->
     <link rel="stylesheet" href="style.css">
-
 </head>
 
 <body>
 
-    <main class="page-container">
+    <div class="page-container">
 
-        <!-- HEADER SECTION -->
+        <!-- HEADER -->
         <header class="main-header">
 
             <h1 class="main-title">
@@ -38,33 +37,33 @@
 
 
         <!-- SEARCH SECTION -->
-        <section class="search-section">
+        <section class="search-section" id="searchSection">
 
             <div class="search-card">
 
                 <p class="search-description">
-                    Please search using your registered name or contact number
-                    to view your participant information.
+                    Search using your registered name or contact number
+                    to view your accommodation and travel details.
                 </p>
 
 
-                <!-- SEARCH MODE BUTTONS -->
+                <!-- SEARCH MODE -->
                 <div class="search-mode">
 
                     <button
                         type="button"
-                        id="nameMode"
-                        class="mode-button"
-                        aria-pressed="false"
+                        class="mode-button active"
+                        id="nameModeButton"
+                        aria-pressed="true"
                     >
                         Search by Name
                     </button>
 
                     <button
                         type="button"
-                        id="phoneMode"
-                        class="mode-button active"
-                        aria-pressed="true"
+                        class="mode-button"
+                        id="phoneModeButton"
+                        aria-pressed="false"
                     >
                         Search by Phone
                     </button>
@@ -79,127 +78,125 @@
                         for="searchInput"
                         id="searchLabel"
                     >
-                        Search by Contact Number
+                        Enter Participant Name
                     </label>
 
                     <input
                         type="text"
                         id="searchInput"
-                        inputmode="numeric"
+                        placeholder="Enter your first name or full name"
                         autocomplete="off"
-                        placeholder="Enter your 10-digit mobile number"
-                        aria-describedby="helperText"
+                        inputmode="text"
                     >
 
-                    <p class="helper-text" id="helperText">
-                        Please enter your registered 10-digit mobile number.
+                    <p id="helperText">
+                        You can search using your first name or full name.
                     </p>
 
+                    <!-- NAME SUGGESTIONS -->
+                    <div
+                        id="suggestionPanel"
+                        hidden
+                    >
+
+                        <div class="suggestion-header">
+
+                            <span id="suggestionTitle">
+                                Matching Participants
+                            </span>
+
+                            <span id="suggestionCount"></span>
+
+                        </div>
+
+                        <div id="suggestions"></div>
+
+                    </div>
+
                 </div>
+
+
+                <!-- SEARCH BUTTON -->
+                <button
+                    type="button"
+                    id="searchButton"
+                    class="search-button"
+                >
+                    Search
+                </button>
 
 
                 <!-- SEARCH STATUS -->
                 <div
                     id="status"
-                    class="status"
                     role="status"
                     aria-live="polite"
                 ></div>
-
-
-                <!-- SUGGESTION PANEL -->
-                <div
-                    id="suggestionPanel"
-                    class="suggestion-panel"
-                    hidden
-                >
-
-                    <div class="suggestion-header">
-
-                        <h3 id="suggestionTitle">
-                            Matching Participants
-                        </h3>
-
-                        <span id="suggestionCount"></span>
-
-                    </div>
-
-                    <div
-                        id="suggestions"
-                        class="suggestions-list"
-                    ></div>
-
-                </div>
-
-
-                <!-- PARTICIPANT DETAILS -->
-                <section
-                    id="detailsSection"
-                    class="details-section"
-                    hidden
-                >
-
-                    <div class="details-header">
-
-                        <h2>
-                            Participant Details
-                        </h2>
-
-                        <button
-                            type="button"
-                            id="backButton"
-                            class="back-button"
-                        >
-                            Back to Search
-                        </button>
-
-                    </div>
-
-                    <div
-                        id="recordCard"
-                        class="record-card"
-                    ></div>
-
-                </section>
 
             </div>
 
         </section>
 
 
-        <!-- P.S. / PARTICIPANT SUPPORT SECTION -->
+        <!-- PARTICIPANT DETAILS -->
+        <section
+            id="detailsSection"
+            hidden
+        >
+
+            <div class="details-header">
+
+                <div>
+                    <h2>Participant Details</h2>
+
+                    <p>
+                        Your accommodation and travel information
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    id="backButton"
+                >
+                    Back to Search
+                </button>
+
+            </div>
+
+
+            <!-- RECORD DETAILS -->
+            <div id="recordCard"></div>
+
+        </section>
+
+
+        <!-- P.S. SUPPORT SECTION -->
         <section class="ps-section">
 
             <div class="ps-card">
 
-                <h3>
-                    P.S. – Participant Support &amp; Assistance
-                </h3>
+                <h2>P.S. – Participant Support &amp; Assistance</h2>
 
-                <ul>
+                <p>
+                    Please ensure that the details entered match the
+                    information provided during registration.
+                </p>
 
-                    <li>
-                        Please ensure that the details entered match the
-                        information provided during registration.
-                    </li>
+                <p>
+                    If your information is not displayed or any
+                    discrepancy is found, kindly contact the organising
+                    team for assistance.
+                </p>
 
-                    <li>
-                        If your information is not displayed or any
-                        discrepancy is found, kindly contact the
-                        organising team for assistance.
-                    </li>
+                <p>
+                    Accommodation and travel arrangements are subject
+                    to confirmation by the organising committee.
+                </p>
 
-                    <li>
-                        Accommodation and travel arrangements are subject
-                        to confirmation by the organising committee.
-                    </li>
-
-                    <li>
-                        For assistance, please contact the Event
-                        Coordination Team.
-                    </li>
-
-                </ul>
+                <p>
+                    For assistance, please contact the Event
+                    Coordination Team.
+                </p>
 
             </div>
 
@@ -213,21 +210,16 @@
                 NECTAR | Participant Information Portal
             </p>
 
-            <p>
-                © North East Centre for Technology Application and Reach
-            </p>
-
         </footer>
 
-    </main>
+    </div>
 
 
-    <!-- ARCGIS API -->
+    <!-- ArcGIS API JavaScript -->
     <script src="https://js.arcgis.com/4.30/"></script>
 
-    <!-- MAIN JAVASCRIPT -->
+    <!-- Main JavaScript -->
     <script src="script.js"></script>
 
 </body>
-
 </html>
