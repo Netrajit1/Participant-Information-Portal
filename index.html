@@ -1,215 +1,233 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Participant Information Portal</title>
+    <title>NECTAR Participant Information Portal</title>
 
-    <meta name="description" content="Search for your participant accommodation and registration information.">
+    <!-- ArcGIS API CSS -->
+    <link
+        rel="stylesheet"
+        href="https://js.arcgis.com/4.30/esri/themes/light/main.css"
+    >
 
     <!-- Main Stylesheet -->
     <link rel="stylesheet" href="style.css">
 
-    <!-- ArcGIS JavaScript API -->
-    <link rel="stylesheet" href="https://js.arcgis.com/4.30/esri/themes/light/main.css">
-    <script src="https://js.arcgis.com/4.30/"></script>
 </head>
 
 <body>
 
-<main class="page-container">
+    <main class="page-container">
 
-    <!-- MAIN HEADER -->
-    <header class="main-header">
-        <h1 class="main-title">Participant Information Portal</h1>
+        <!-- HEADER SECTION -->
+        <header class="main-header">
 
-        <p class="main-subtitle">
-            Find your accommodation and registration information
-        </p>
-    </header>
+            <h1 class="main-title">
+                Participant Information Portal
+            </h1>
 
-
-    <!-- SEARCH SECTION -->
-    <section class="search-section">
-
-        <div class="search-card">
-
-            <h2>Find Your Information</h2>
-
-            <p class="search-description">
-                Search using your registered name or 10-digit mobile number.
+            <p class="main-subtitle">
+                Find your accommodation and registration information
             </p>
 
-            <!-- SEARCH MODE -->
-            <div class="search-mode">
-
-                <button
-                    type="button"
-                    id="nameMode"
-                    class="mode-button"
-                    aria-pressed="false">
-                    Search by Name
-                </button>
-
-                <button
-                    type="button"
-                    id="phoneMode"
-                    class="mode-button active"
-                    aria-pressed="true">
-                    Search by Mobile Number
-                </button>
-
-            </div>
+        </header>
 
 
-            <!-- SEARCH INPUT -->
-            <div class="search-input-area">
+        <!-- SEARCH SECTION -->
+        <section class="search-section">
 
-                <label for="searchInput" id="searchLabel">
-                    Phone number
-                </label>
+            <div class="search-card">
 
-                <input
-                    type="text"
-                    id="searchInput"
-                    placeholder="Enter your 10-digit mobile number"
-                    autocomplete="off"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    inputmode="numeric"
-                    enterkeyhint="search"
-                    aria-describedby="helperText"
+                <p class="search-description">
+                    Please search using your registered name or contact number
+                    to view your participant information.
+                </p>
+
+
+                <!-- SEARCH MODE BUTTONS -->
+                <div class="search-mode">
+
+                    <button
+                        type="button"
+                        id="nameMode"
+                        class="mode-button"
+                        aria-pressed="false"
+                    >
+                        Search by Name
+                    </button>
+
+                    <button
+                        type="button"
+                        id="phoneMode"
+                        class="mode-button active"
+                        aria-pressed="true"
+                    >
+                        Search by Phone
+                    </button>
+
+                </div>
+
+
+                <!-- SEARCH INPUT -->
+                <div class="search-input-area">
+
+                    <label
+                        for="searchInput"
+                        id="searchLabel"
+                    >
+                        Search by Contact Number
+                    </label>
+
+                    <input
+                        type="text"
+                        id="searchInput"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        placeholder="Enter your 10-digit mobile number"
+                        aria-describedby="helperText"
+                    >
+
+                    <p class="helper-text" id="helperText">
+                        Please enter your registered 10-digit mobile number.
+                    </p>
+
+                </div>
+
+
+                <!-- SEARCH STATUS -->
+                <div
+                    id="status"
+                    class="status"
+                    role="status"
+                    aria-live="polite"
+                ></div>
+
+
+                <!-- SUGGESTION PANEL -->
+                <div
+                    id="suggestionPanel"
+                    class="suggestion-panel"
+                    hidden
                 >
 
-                <p id="helperText" class="helper-text">
-                    Enter your complete 10-digit registered mobile number.
-                </p>
+                    <div class="suggestion-header">
+
+                        <h3 id="suggestionTitle">
+                            Matching Participants
+                        </h3>
+
+                        <span id="suggestionCount"></span>
+
+                    </div>
+
+                    <div
+                        id="suggestions"
+                        class="suggestions-list"
+                    ></div>
+
+                </div>
+
+
+                <!-- PARTICIPANT DETAILS -->
+                <section
+                    id="detailsSection"
+                    class="details-section"
+                    hidden
+                >
+
+                    <div class="details-header">
+
+                        <h2>
+                            Participant Details
+                        </h2>
+
+                        <button
+                            type="button"
+                            id="backButton"
+                            class="back-button"
+                        >
+                            Back to Search
+                        </button>
+
+                    </div>
+
+                    <div
+                        id="recordCard"
+                        class="record-card"
+                    ></div>
+
+                </section>
 
             </div>
 
+        </section>
 
-            <!-- STATUS MESSAGE -->
-            <div
-                id="status"
-                class="status"
-                role="status"
-                aria-live="polite"
-                hidden>
+
+        <!-- P.S. / PARTICIPANT SUPPORT SECTION -->
+        <section class="ps-section">
+
+            <div class="ps-card">
+
+                <h3>
+                    P.S. – Participant Support &amp; Assistance
+                </h3>
+
+                <ul>
+
+                    <li>
+                        Please ensure that the details entered match the
+                        information provided during registration.
+                    </li>
+
+                    <li>
+                        If your information is not displayed or any
+                        discrepancy is found, kindly contact the
+                        organising team for assistance.
+                    </li>
+
+                    <li>
+                        Accommodation and travel arrangements are subject
+                        to confirmation by the organising committee.
+                    </li>
+
+                    <li>
+                        For assistance, please contact the Event
+                        Coordination Team.
+                    </li>
+
+                </ul>
+
             </div>
 
-        </div>
-
-    </section>
+        </section>
 
 
-    <!-- SEARCH SUGGESTIONS -->
-    <section
-        id="suggestionPanel"
-        class="suggestion-panel"
-        hidden>
+        <!-- FOOTER -->
+        <footer class="page-footer">
 
-        <div class="suggestion-header">
+            <p>
+                NECTAR | Participant Information Portal
+            </p>
 
-            <h2 id="suggestionTitle">
-                Matching Participants
-            </h2>
+            <p>
+                © North East Centre for Technology Application and Reach
+            </p>
 
-            <span id="suggestionCount"></span>
+        </footer>
 
-        </div>
-
-        <div
-            id="suggestions"
-            class="suggestions-list"
-            role="listbox"
-            aria-label="Matching participants">
-        </div>
-
-    </section>
+    </main>
 
 
-    <!-- PARTICIPANT INFORMATION -->
-    <section
-        id="detailsSection"
-        class="details-section"
-        hidden>
+    <!-- ARCGIS API -->
+    <script src="https://js.arcgis.com/4.30/"></script>
 
-        <div class="details-header">
-
-            <div>
-                <h2>Participant Information</h2>
-
-                <p>
-                    Registration and accommodation details
-                </p>
-            </div>
-
-            <button
-                type="button"
-                id="backButton"
-                class="back-button">
-                Back to Search
-            </button>
-
-        </div>
-
-        <div
-            id="recordCard"
-            class="record-card">
-        </div>
-
-    </section>
-
-
-    <!-- PARTICIPANT SUPPORT AND ASSISTANCE -->
-    <section class="ps-section">
-
-        <div class="ps-card">
-
-            <h2>
-                P.S. – Participant Support &amp; Assistance
-            </h2>
-
-            <ul>
-
-                <li>
-                    Please ensure that the details entered match the
-                    information provided during registration.
-                </li>
-
-                <li>
-                    If your information is not displayed or any discrepancy
-                    is found, kindly contact the organising team for assistance.
-                </li>
-
-                <li>
-                    Accommodation and travel arrangements are subject to
-                    confirmation by the organising committee.
-                </li>
-
-                <li>
-                    For assistance, please contact the Event Coordination Team.
-                </li>
-
-            </ul>
-
-        </div>
-
-    </section>
-
-
-    <!-- FOOTER -->
-    <footer class="page-footer">
-        <p>Participant Information Portal</p>
-    </footer>
-
-</main>
-
-
-<!-- PORTAL JAVASCRIPT -->
-<script src="script.js"></script>
+    <!-- MAIN JAVASCRIPT -->
+    <script src="script.js"></script>
 
 </body>
+
 </html>
