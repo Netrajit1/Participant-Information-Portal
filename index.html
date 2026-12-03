@@ -1,35 +1,211 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Participant Search</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Participant Information Portal</title>
+
+  <meta
+    name="description"
+    content="Search for your participant accommodation and registration information."
+  >
+
+  <link rel="stylesheet" href="style.css">
+
+  <!-- ArcGIS JavaScript API -->
+  <link
+    rel="stylesheet"
+    href="https://js.arcgis.com/4.30/esri/themes/light/main.css"
+  >
+  <script src="https://js.arcgis.com/4.30/"></script>
 </head>
+
 <body>
-  <main class="page">
-    <section class="search-panel">
-      <div class="eyebrow">EVENT PARTICIPANT PORTAL</div>
-      <h1>Participant Search</h1>
-      <p class="intro">Search using a participant's name or registered phone number.</p>
 
-      <form id="searchForm" class="search-form">
-        <label for="searchInput">Name or phone number</label>
-        <div class="search-row">
-          <input id="searchInput" type="search"
-                 placeholder="Enter name or phone number"
-                 autocomplete="off" required />
-          <button id="searchButton" type="submit">Search</button>
+  <main class="page-container">
+
+    <!-- Main Header -->
+    <header class="main-header">
+      <h1 class="main-title">
+        Participant Information Portal
+      </h1>
+
+      <p class="main-subtitle">
+        Find your accommodation and registration information
+      </p>
+    </header>
+
+
+    <!-- Search Section -->
+    <section class="search-section">
+
+      <div class="search-card">
+
+        <h2>Find Your Information</h2>
+
+        <p class="search-description">
+          Search using your registered name or 10-digit mobile number.
+        </p>
+
+        <!-- Search Mode -->
+        <div class="search-mode">
+          <button
+            type="button"
+            id="nameMode"
+            class="mode-button"
+            aria-pressed="false"
+          >
+            Search by Name
+          </button>
+
+          <button
+            type="button"
+            id="phoneMode"
+            class="mode-button active"
+            aria-pressed="true"
+          >
+            Search by Mobile Number
+          </button>
         </div>
-      </form>
 
-      <div id="status" class="status" role="status" aria-live="polite">
-        Enter a name or phone number to find participant details.
+        <!-- Search Input -->
+        <div class="search-input-area">
+
+          <label for="searchInput" id="searchLabel">
+            Phone number
+          </label>
+
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Enter your 10-digit mobile number"
+            autocomplete="off"
+            inputmode="numeric"
+            aria-describedby="helperText"
+          >
+
+          <p id="helperText" class="helper-text">
+            Enter your complete 10-digit registered mobile number.
+          </p>
+
+        </div>
+
+        <!-- Status Message -->
+        <div
+          id="status"
+          class="status"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+
       </div>
-      <section id="results" class="results" aria-live="polite"></section>
+
     </section>
-    <footer>Participant information is retrieved from the event's ArcGIS layer.</footer>
+
+
+    <!-- Search Suggestions -->
+    <section
+      id="suggestionPanel"
+      class="suggestion-panel"
+      hidden
+    >
+
+      <div class="suggestion-header">
+        <h2 id="suggestionTitle">
+          Matching Participants
+        </h2>
+
+        <span id="suggestionCount"></span>
+      </div>
+
+      <div
+        id="suggestions"
+        class="suggestions-list"
+        role="listbox"
+        aria-label="Matching participants"
+      ></div>
+
+    </section>
+
+
+    <!-- Participant Information -->
+    <section
+      id="detailsSection"
+      class="details-section"
+      hidden
+    >
+
+      <div class="details-header">
+
+        <div>
+          <h2>Participant Information</h2>
+          <p>Registration and accommodation details</p>
+        </div>
+
+        <button
+          type="button"
+          id="backButton"
+          class="back-button"
+        >
+          Back to Search
+        </button>
+
+      </div>
+
+      <div
+        id="recordCard"
+        class="record-card"
+      ></div>
+
+    </section>
+
+
+    <!-- P.S. Section -->
+    <section class="ps-section">
+
+      <div class="ps-card">
+
+        <h2>P.S. – Participant Support &amp; Assistance</h2>
+
+        <ul>
+          <li>
+            Please ensure that the details entered match the
+            information provided during registration.
+          </li>
+
+          <li>
+            If your information is not displayed or any discrepancy
+            is found, kindly contact the organising team for assistance.
+          </li>
+
+          <li>
+            Accommodation and travel arrangements are subject to
+            confirmation by the organising committee.
+          </li>
+
+          <li>
+            For assistance, please contact the Event Coordination Team.
+          </li>
+        </ul>
+
+      </div>
+
+    </section>
+
+
+    <!-- Footer -->
+    <footer class="page-footer">
+      <p>Participant Information Portal</p>
+    </footer>
+
   </main>
+
+
+  <!-- Portal JavaScript -->
   <script src="script.js"></script>
+
 </body>
 </html>
