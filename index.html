@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b356f">
+  <title>Participant Information Portal</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://js.arcgis.com/4.32/"></script>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <h1>Participant Information Portal</h1>
+      <p class="subtitle">Find your accommodation and registration information</p>
+    </header>
+
+    <section class="search-panel">
+      <div class="panel-heading">
+        <div><h2>Find your record</h2><p class="panel-subtitle">Search using your registered name or 10-digit mobile number.</p></div>
+        <span class="secure-label"><span class="secure-dot"></span> ArcGIS data source</span>
+      </div>
+
+      <div class="mode-switch" role="group" aria-label="Search type">
+        <button type="button" class="mode active" id="phoneMode" aria-pressed="true">Mobile number</button>
+        <button type="button" class="mode" id="nameMode" aria-pressed="false">Participant name</button>
+      </div>
+
+      <label id="searchLabel" for="searchInput">10-digit mobile number</label>
+      <input id="searchInput" type="search" inputmode="numeric" autocomplete="off" spellcheck="false"
+             maxlength="10" placeholder="Enter your 10-digit mobile number">
+      <p class="helper" id="helperText">Enter all 10 digits of your registered mobile number to search.</p>
+
+      <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+      <div id="suggestionPanel" class="suggestion-panel" hidden>
+        <div class="suggestion-heading"><span id="suggestionTitle">Matching participants</span><span id="suggestionCount"></span></div>
+        <div id="suggestions" class="suggestions" role="listbox" aria-label="Matching participants"></div>
+      </div>
+    </section>
+
+    <section id="detailsSection" class="details-section" hidden>
+      <div class="details-heading">
+        <div><h2>Participant details</h2></div>
+        <button type="button" id="backButton" class="back-button">← Back to suggestions</button>
+      </div>
+      <article id="recordCard" class="record-card"></article>
+    </section>
+
+    <section class="ps-section">
+      <h2>P.S. – Participant Support &amp; Assistance</h2>
+      <ul>
+        <li>Please ensure that the details entered match the information provided during registration.</li>
+        <li>If your information is not displayed or any discrepancy is found, kindly contact the organising team for assistance.</li>
+        <li>Accommodation and travel arrangements are subject to confirmation by the organising committee.</li>
+        <li>For assistance, please contact the Event Coordination Team.</li>
+      </ul>
+    </section>
+
+    <footer>
+      <span>Participant Information</span>
+      <span>Powered by ArcGIS</span>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
