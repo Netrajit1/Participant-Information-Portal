@@ -2,29 +2,31 @@
 /* =========================================================
    NECTAR PARTICIPANT INFORMATION PORTAL
    Main JavaScript: script.js
-   ArcGIS Enterprise / Experience Builder
+   ArcGIS Enterprise 11.1
 ========================================================= */
 
 
 /* ---------------------------------------------------------
-   1. CONFIGURATION
+   1. FEATURE LAYER CONFIGURATION
 --------------------------------------------------------- */
 
-// Portal Web Map Item ID shared earlier
-const WEBMAP_ITEM_ID = "7178a20e47504da9805e553c788a6a67";
+const FEATURE_LAYER_URL =
+    "https://pims.nectar.org.in/server/rest/services/Hosted/Delegate_student_accommodation_New_List/FeatureServer/0";
 
-// Maximum name suggestions
 const MAX_SUGGESTIONS = 10;
 
-// Number of digits required for phone search
-const PHONE_LENGTH = 10;
+let participantLayer = null;
+let fieldMap = {};
+let selectedParticipant = null;
+let searchMode = "name";
+let suggestionTimer = null;
+let searchRequestNumber = 0;
 
 
 /* ---------------------------------------------------------
-   2. FIELD NAME DETECTION
+   2. FIELD NAME CANDIDATES
 
-   The script checks common field names and aliases.
-   If your actual field names differ, update these lists.
+   The script checks field names and aliases.
 --------------------------------------------------------- */
 
 const FIELD_CANDIDATES = {
@@ -121,18 +123,7 @@ const FIELD_CANDIDATES = {
 
 
 /* ---------------------------------------------------------
-   3. GLOBAL VARIABLES
---------------------------------------------------------- */
-
-let participantLayer = null;
-let fieldMap = {};
-let selectedParticipant = null;
-let searchMode = "name";
-let searchRequestNumber = 0;
-
-
-/* ---------------------------------------------------------
-   4. INITIALIZATION
+   3. INITIALIZE PORTAL
 --------------------------------------------------------- */
 
 function initializePortal() {
@@ -143,10 +134,14 @@ function initializePortal() {
     const searchButton = document.getElementById("searchButton");
     const backButton = document.getElementById("backButton");
 
-    if (!nameButton || !phoneButton || !searchInput ||
-        !searchButton || !backButton) {
-
-        console.error("Portal HTML elements could not be found.");
+    if (
+        !nameButton ||
+        !phoneButton ||
+        !searchInput ||
+        !searchButton ||
+        !backButton
+    ) {
+        console.error("Required HTML elements are missing.");
         return;
     }
 
@@ -163,13 +158,19 @@ function initializePortal() {
         selectedParticipant = null;
 
         if (searchMode === "name") {
+
             showNameSuggestions(searchInput.value.trim());
+
         } else {
+
             hideSuggestions();
+
             searchInput.value = searchInput.value
                 .replace(/\D/g, "")
-                .slice(0, PHONE_LENGTH);
+                .slice(0, 10);
+
         }
+
     });
 
     searchButton.addEventListener("click", performSearch);
@@ -186,11 +187,12 @@ function initializePortal() {
     backButton.addEventListener("click", showSearchSection);
 
     connectToDatabase();
+
 }
 
 
 /* ---------------------------------------------------------
-   5. CONNECT TO ARCGIS WEB MAP AND FEATURE LAYER
+   4. CONNECT DIRECTLY TO FEATURE LAYER
 --------------------------------------------------------- */
 
 function connectToDatabase() {
@@ -198,82 +200,41 @@ function connectToDatabase() {
     setStatus("Connecting to NECTAR database. Please wait...");
 
     if (typeof require !== "function") {
-        setStatus(
-            "ArcGIS API could not be loaded. Please check the page configuration."
-        );
+
+        setStatus("ArcGIS API could not be loaded.");
+
+        console.error("ArcGIS require() is unavailable.");
+
         return;
     }
 
     require(
         [
-            "esri/WebMap"
+            "esri/config",
+            "esri/layers/FeatureLayer"
         ],
 
-        async function(WebMap) {
+        async function(esriConfig, FeatureLayer) {
 
             try {
 
-                const webMap = new WebMap({
-                    portalItem: {
-                        id: WEBMAP_ITEM_ID
-                    }
+                esriConfig.portalUrl =
+                    "https://pims.nectar.org.in/portal";
+
+                participantLayer = new FeatureLayer({
+
+                    url: FEATURE_LAYER_URL,
+
+                    outFields: ["*"]
+
                 });
 
-                await webMap.load();
+                await participantLayer.load();
 
-                const layers = webMap.allLayers.toArray();
-
-                const featureLayers = layers.filter(layer =>
-                    layer.type === "feature"
-                );
-
-                if (featureLayers.length === 0) {
-                    throw new Error(
-                        "No Feature Layer was found in the supplied Web Map."
-                    );
-                }
-
-                // Select the first queryable Feature Layer
-                let connectedLayer = null;
-
-                for (const layer of featureLayers) {
-
-                    try {
-
-                        await layer.load();
-
-                        if (
-                            layer.capabilities &&
-                            layer.capabilities.query &&
-                            layer.capabilities.query.supportsStatistics !== undefined
-                        ) {
-                            connectedLayer = layer;
-                            break;
-                        }
-
-                        // Also allow a layer with a query method
-                        if (typeof layer.queryFeatures === "function") {
-                            connectedLayer = layer;
-                            break;
-                        }
-
-                    } catch (layerError) {
-                        console.warn(
-                            "Could not load layer:",
-                            layer.title,
-                            layerError
-                        );
-                    }
-
-                }
-
-                if (!connectedLayer) {
-                    throw new Error(
-                        "The Feature Layer could not be loaded or queried."
-                    );
-                }
-
-                participantLayer = connectedLayer;
+                console.log("Feature Layer connected.");
+                console.log("Layer title:", participantLayer.title);
+                console.log("Layer URL:", participantLayer.url);
+                console.log("Available fields:", participantLayer.fields);
 
                 detectFields();
 
@@ -281,33 +242,39 @@ function connectToDatabase() {
                     "Database connected successfully. You may now search."
                 );
 
-                console.log(
-                    "NECTAR database connected:",
-                    participantLayer.title
-                );
-
-                console.log("Detected field mapping:", fieldMap);
-
             } catch (error) {
 
-                console.error("Database connection error:", error);
+                participantLayer = null;
+
+                console.error(
+                    "NECTAR Feature Layer connection error:",
+                    error
+                );
 
                 setStatus(
-                    "Unable to connect to the participant database. " +
-                    "Please check the Web Map, layer permissions and connection."
+                    "Database connection failed. " + error.message
                 );
 
             }
 
-        }
+        },
 
+        function(error) {
+
+            participantLayer = null;
+
+            console.error("ArcGIS module loading error:", error);
+
+            setStatus("Unable to load ArcGIS API.");
+
+        }
     );
 
 }
 
 
 /* ---------------------------------------------------------
-   6. AUTOMATIC FIELD DETECTION
+   5. AUTOMATIC FIELD DETECTION
 --------------------------------------------------------- */
 
 function normalizeFieldName(value) {
@@ -345,6 +312,7 @@ function detectFields() {
         }
 
         return null;
+
     }
 
 
@@ -355,16 +323,18 @@ function detectFields() {
     });
 
 
-    const requiredFields = ["name", "phone"];
+    console.log("Detected field mapping:", fieldMap);
 
-    const missingFields = requiredFields.filter(key => !fieldMap[key]);
+    const missing = ["name", "phone"].filter(
+        key => !fieldMap[key]
+    );
 
-    if (missingFields.length > 0) {
+    if (missing.length > 0) {
 
         throw new Error(
-            "Required fields could not be identified: " +
-            missingFields.join(", ") +
-            ". Please check the actual Feature Layer field names."
+            "Could not identify required fields: " +
+            missing.join(", ") +
+            ". Check the actual layer field names."
         );
 
     }
@@ -373,7 +343,7 @@ function detectFields() {
 
 
 /* ---------------------------------------------------------
-   7. CHANGE SEARCH MODE
+   6. CHANGE SEARCH MODE
 --------------------------------------------------------- */
 
 function changeSearchMode(mode) {
@@ -392,6 +362,8 @@ function changeSearchMode(mode) {
     searchInput.value = "";
 
     hideSuggestions();
+
+    setStatus("");
 
     if (mode === "name") {
 
@@ -431,26 +403,18 @@ function changeSearchMode(mode) {
 
     }
 
-    setStatus("");
-
 }
 
 
 /* ---------------------------------------------------------
-   8. NAME SUGGESTIONS
+   7. NAME SUGGESTIONS WHILE TYPING
 --------------------------------------------------------- */
-
-let suggestionTimer = null;
 
 async function showNameSuggestions(searchText) {
 
     hideSuggestions();
 
-    if (!participantLayer || !fieldMap.name) {
-        return;
-    }
-
-    if (searchText.length < 1) {
+    if (!participantLayer || !searchText) {
         return;
     }
 
@@ -492,11 +456,9 @@ async function showNameSuggestions(searchText) {
 
         } catch (error) {
 
-            console.error("Name suggestion error:", error);
+            console.error("Suggestion error:", error);
 
-            setStatus(
-                "Unable to retrieve name suggestions. Please try again."
-            );
+            setStatus("Unable to retrieve name suggestions.");
 
         }
 
@@ -506,13 +468,14 @@ async function showNameSuggestions(searchText) {
 
 
 /* ---------------------------------------------------------
-   9. DISPLAY NAME SUGGESTIONS
+   8. DISPLAY NAME SUGGESTIONS
 --------------------------------------------------------- */
 
 function displaySuggestions(features) {
 
     const panel = document.getElementById("suggestionPanel");
     const list = document.getElementById("suggestions");
+
     const title = document.getElementById("suggestionTitle");
     const count = document.getElementById("suggestionCount");
 
@@ -521,8 +484,8 @@ function displaySuggestions(features) {
     if (!features || features.length === 0) {
 
         hideSuggestions();
-        return;
 
+        return;
     }
 
     title.textContent = "Matching Participants";
@@ -536,8 +499,11 @@ function displaySuggestions(features) {
         const suggestion = document.createElement("button");
 
         suggestion.type = "button";
+
         suggestion.className = "suggestion-item";
-        suggestion.textContent = name || "Unnamed Participant";
+
+        suggestion.textContent =
+            name || "Unnamed Participant";
 
         suggestion.addEventListener("click", () => {
 
@@ -574,29 +540,40 @@ function hideSuggestions() {
 
 
 /* ---------------------------------------------------------
-   10. SEARCH BUTTON FUNCTION
+   9. SEARCH BUTTON
 --------------------------------------------------------- */
 
 async function performSearch() {
 
     if (!participantLayer) {
 
-        setStatus("Database is not connected. Please wait or try again.");
+        setStatus(
+            "Database is not connected. Please wait or try again."
+        );
 
         return;
     }
 
-    const searchInput = document.getElementById("searchInput");
-
-    const searchValue = searchInput.value.trim();
+    const searchValue = document
+        .getElementById("searchInput")
+        .value
+        .trim();
 
     hideSuggestions();
-
-    selectedParticipant = null;
 
     if (!searchValue) {
 
         setStatus("Please enter your name or phone number.");
+
+        return;
+    }
+
+    // If a name suggestion has been selected,
+    // display that exact participant record.
+
+    if (searchMode === "name" && selectedParticipant) {
+
+        displayParticipantDetails(selectedParticipant);
 
         return;
     }
@@ -615,18 +592,18 @@ async function performSearch() {
 
 
 /* ---------------------------------------------------------
-   11. SEARCH BY NAME
+   10. SEARCH BY NAME
 --------------------------------------------------------- */
 
 async function searchByName(searchValue) {
 
-    const nameField = fieldMap.name;
-
-    const safeText = searchValue.replace(/'/g, "''");
-
-    setStatus("Searching participant records...");
-
     try {
+
+        setStatus("Searching participant records...");
+
+        const nameField = fieldMap.name;
+
+        const safeText = searchValue.replace(/'/g, "''");
 
         const query = participantLayer.createQuery();
 
@@ -637,13 +614,13 @@ async function searchByName(searchValue) {
 
         query.returnGeometry = false;
 
-        query.num = 50;
-
         query.orderByFields = [nameField + " ASC"];
+
+        query.num = 50;
 
         const result = await participantLayer.queryFeatures(query);
 
-        if (!result.features.length) {
+        if (result.features.length === 0) {
 
             setStatus(
                 "No participant found. Please check the name and try again."
@@ -654,10 +631,12 @@ async function searchByName(searchValue) {
 
         if (result.features.length > 1) {
 
-            displaySuggestions(result.features.slice(0, MAX_SUGGESTIONS));
+            displaySuggestions(
+                result.features.slice(0, MAX_SUGGESTIONS)
+            );
 
             setStatus(
-                "Multiple participants found. Please select the correct name from the suggestions."
+                "Multiple participants found. Select the correct name and click Search."
             );
 
             return;
@@ -669,9 +648,7 @@ async function searchByName(searchValue) {
 
         console.error("Name search error:", error);
 
-        setStatus(
-            "An error occurred while searching. Please try again."
-        );
+        setStatus("Error while searching participant records.");
 
     }
 
@@ -679,40 +656,41 @@ async function searchByName(searchValue) {
 
 
 /* ---------------------------------------------------------
-   12. SEARCH BY PHONE NUMBER
+   11. SEARCH BY PHONE NUMBER
 --------------------------------------------------------- */
 
 async function searchByPhone(phoneNumber) {
 
     if (!/^\d{10}$/.test(phoneNumber)) {
 
-        setStatus("Please enter a valid 10-digit phone number.");
+        setStatus("Please enter exactly 10 digits.");
 
         return;
     }
 
-    const phoneField = fieldMap.phone;
-
-    setStatus("Searching participant records...");
-
     try {
 
-        const phoneFieldInfo = participantLayer.fields.find(
+        setStatus("Searching participant records...");
+
+        const phoneField = fieldMap.phone;
+
+        const phoneInfo = participantLayer.fields.find(
             field => field.name === phoneField
         );
 
-        const isNumericField =
-            phoneFieldInfo &&
-            (
-                phoneFieldInfo.type === "double" ||
-                phoneFieldInfo.type === "integer" ||
-                phoneFieldInfo.type === "single" ||
-                phoneFieldInfo.type === "small-integer"
-            );
+        const numericTypes = [
+            "double",
+            "integer",
+            "single",
+            "small-integer"
+        ];
+
+        const isNumeric = phoneInfo &&
+            numericTypes.includes(phoneInfo.type);
 
         const query = participantLayer.createQuery();
 
-        query.where = isNumericField
+        query.where = isNumeric
             ? `${phoneField} = ${Number(phoneNumber)}`
             : `${phoneField} = '${phoneNumber}'`;
 
@@ -724,7 +702,7 @@ async function searchByPhone(phoneNumber) {
 
         const result = await participantLayer.queryFeatures(query);
 
-        if (!result.features.length) {
+        if (result.features.length === 0) {
 
             setStatus(
                 "No participant found with this phone number. " +
@@ -737,8 +715,8 @@ async function searchByPhone(phoneNumber) {
         if (result.features.length > 1) {
 
             setStatus(
-                "More than one record matches this phone number. " +
-                "Please contact the Event Coordination Team."
+                "Multiple records found for this number. " +
+                "Please contact the organising team."
             );
 
             return;
@@ -750,9 +728,7 @@ async function searchByPhone(phoneNumber) {
 
         console.error("Phone search error:", error);
 
-        setStatus(
-            "Unable to search using this phone number. Please try again."
-        );
+        setStatus("Unable to search using this phone number.");
 
     }
 
@@ -760,7 +736,7 @@ async function searchByPhone(phoneNumber) {
 
 
 /* ---------------------------------------------------------
-   13. DISPLAY PARTICIPANT DETAILS
+   12. PARTICIPANT DETAILS
 --------------------------------------------------------- */
 
 function displayParticipantDetails(feature) {
@@ -769,60 +745,27 @@ function displayParticipantDetails(feature) {
 
     const fields = [
 
-        {
-            label: "Name",
-            key: "name"
-        },
+        { label: "Name", key: "name" },
 
-        {
-            label: "Affiliation",
-            key: "affiliation"
-        },
+        { label: "Affiliation", key: "affiliation" },
 
-        {
-            label: "Arrival date and time",
-            key: "arrivalDateTime"
-        },
+        { label: "Arrival date and time", key: "arrivalDateTime" },
 
-        {
-            label: "Arrival Destination",
-            key: "arrivalDestination"
-        },
+        { label: "Arrival Destination", key: "arrivalDestination" },
 
-        {
-            label: "Hotel accommodation",
-            key: "hotel"
-        },
+        { label: "Hotel accommodation", key: "hotel" },
 
-        {
-            label: "Check-in date",
-            key: "checkIn"
-        },
+        { label: "Check-in date", key: "checkIn" },
 
-        {
-            label: "Check-out date",
-            key: "checkOut"
-        },
+        { label: "Check-out date", key: "checkOut" },
 
-        {
-            label: "Departure date and time",
-            key: "departureDateTime"
-        },
+        { label: "Departure date and time", key: "departureDateTime" },
 
-        {
-            label: "Drop Location (For Departure)",
-            key: "dropLocation"
-        },
+        { label: "Drop Location (For Departure)", key: "dropLocation" },
 
-        {
-            label: "Liaison Officer",
-            key: "liaisonOfficer"
-        },
+        { label: "Liaison Officer", key: "liaisonOfficer" },
 
-        {
-            label: "Liaison Officer Contact",
-            key: "liaisonContact"
-        }
+        { label: "Liaison Officer Contact", key: "liaisonContact" }
 
     ];
 
@@ -855,6 +798,7 @@ function displayParticipantDetails(feature) {
         const fieldItem = document.createElement("div");
 
         fieldItem.className = "field-item";
+
 
         const fieldName = document.createElement("div");
 
@@ -893,6 +837,7 @@ function displayParticipantDetails(feature) {
         fieldValue.textContent = value;
 
         fieldItem.appendChild(fieldName);
+
         fieldItem.appendChild(fieldValue);
 
         fieldGrid.appendChild(fieldItem);
@@ -918,20 +863,21 @@ function displayParticipantDetails(feature) {
 
 
 /* ---------------------------------------------------------
-   14. FORMAT DATE AND OTHER VALUES
+   13. FORMAT DATE VALUES
 --------------------------------------------------------- */
 
 function formatFieldValue(value, fieldName) {
 
     if (value === null || value === undefined) {
+
         return "Data not available";
+
     }
 
     const fieldInfo = participantLayer.fields.find(
         field => field.name === fieldName
     );
 
-    // ArcGIS date fields are stored as milliseconds
     if (
         fieldInfo &&
         fieldInfo.type === "date" &&
@@ -941,16 +887,25 @@ function formatFieldValue(value, fieldName) {
         const date = new Date(Number(value));
 
         if (isNaN(date.getTime())) {
+
             return "Data not available";
+
         }
 
         return date.toLocaleString("en-IN", {
+
             day: "2-digit",
+
             month: "short",
+
             year: "numeric",
+
             hour: "2-digit",
+
             minute: "2-digit",
+
             hour12: true
+
         });
 
     }
@@ -961,7 +916,7 @@ function formatFieldValue(value, fieldName) {
 
 
 /* ---------------------------------------------------------
-   15. BACK TO SEARCH
+   14. BACK TO SEARCH
 --------------------------------------------------------- */
 
 function showSearchSection() {
@@ -987,7 +942,7 @@ function showSearchSection() {
 
 
 /* ---------------------------------------------------------
-   16. STATUS MESSAGE
+   15. STATUS MESSAGE
 --------------------------------------------------------- */
 
 function setStatus(message) {
@@ -995,19 +950,24 @@ function setStatus(message) {
     const status = document.getElementById("status");
 
     if (status) {
+
         status.textContent = message;
+
     }
 
 }
 
 
 /* ---------------------------------------------------------
-   17. START PORTAL
+   16. START PORTAL
 --------------------------------------------------------- */
 
 if (document.readyState === "loading") {
 
-    document.addEventListener("DOMContentLoaded", initializePortal);
+    document.addEventListener(
+        "DOMContentLoaded",
+        initializePortal
+    );
 
 } else {
 
