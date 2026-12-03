@@ -7,133 +7,122 @@
 
 
 /* ---------------------------------------------------------
-   1. FEATURE LAYER CONFIGURATION
+   1. CONFIGURATION
 --------------------------------------------------------- */
 
-const FEATURE_LAYER_URL =
-    "https://pims.nectar.org.in/server/rest/services/Hosted/Delegate_student_accommodation_New_List/FeatureServer/0";
+const CONFIG = {
+    layerUrl:
+        "https://pims.nectar.org.in/server/rest/services/Hosted/Delegate_student_accommodation_New_List/FeatureServer/0",
 
-const MAX_SUGGESTIONS = 10;
+    suggestionsLimit: 10
+};
+
+
+/* ---------------------------------------------------------
+   2. ACTUAL DATABASE FIELD NAMES
+--------------------------------------------------------- */
 
 const FIELDS = {
     objectId: "objectid",
     name: "name",
     affiliation: "affiliation",
     phone: "contact_number",
-    arrivalDateTime: "arrival_date_and_time",
-    arrivalDestination: "arrival_destination",
+    arrival: "arrival_date_and_time",
+    destination: "arrival_destination",
     hotel: "hotel_accomodation",
     checkIn: "check_in_date",
     checkOut: "check_out_date",
-    departureDateTime: "departure_date_and_time",
+    departure: "departure_date_and_time",
     dropLocation: "drop_location___for_deparature_",
-    liaisonOfficer: "liason_officer",
+    liaison: "liason_officer",
     liaisonContact: "liason_officer_contact"
 };
 
+
+/* ---------------------------------------------------------
+   3. HTML ELEMENTS
+--------------------------------------------------------- */
+
+const $ = id => document.getElementById(id);
+
 let participantLayer = null;
-let selectedParticipantId = null;
+let request = null;
+
 let searchMode = "name";
+let selectedParticipantId = null;
+
 let suggestionTimer = null;
-let searchRequestNumber = 0;
+let requestSequence = 0;
+
+
+const ui = {
+    nameButton: $("nameModeButton"),
+    phoneButton: $("phoneModeButton"),
+
+    input: $("searchInput"),
+    searchButton: $("searchButton"),
+
+    label: $("searchLabel"),
+    helper: $("helperText"),
+    status: $("status"),
+
+    suggestionPanel: $("suggestionPanel"),
+    suggestionTitle: $("suggestionTitle"),
+    suggestionCount: $("suggestionCount"),
+    suggestions: $("suggestions"),
+
+    searchSection: $("searchSection"),
+    detailsSection: $("detailsSection"),
+    recordCard: $("recordCard"),
+
+    backButton: $("backButton")
+};
 
 
 /* ---------------------------------------------------------
-   2. INITIALIZE PORTAL
+   4. INITIALIZE PORTAL
 --------------------------------------------------------- */
 
 function initializePortal() {
 
-    const nameButton =
-        document.getElementById("nameModeButton");
+    if (!ui.input || !ui.searchButton) {
+        console.error("Required search HTML elements are missing.");
+        return;
+    }
 
-    const phoneButton =
-        document.getElementById("phoneModeButton");
-
-    const searchInput =
-        document.getElementById("searchInput");
-
-    const searchButton =
-        document.getElementById("searchButton");
-
-    const backButton =
-        document.getElementById("backButton");
-
-
-    // Attach events only when the corresponding HTML
-    // elements are available.
-
-    if (nameButton) {
-        nameButton.addEventListener("click", () => {
+    if (ui.nameButton) {
+        ui.nameButton.addEventListener("click", () => {
             changeSearchMode("name");
         });
     }
 
-    if (phoneButton) {
-        phoneButton.addEventListener("click", () => {
+    if (ui.phoneButton) {
+        ui.phoneButton.addEventListener("click", () => {
             changeSearchMode("phone");
         });
     }
 
-    if (searchInput) {
+    ui.input.addEventListener("input", handleInput);
 
-        searchInput.addEventListener("input", () => {
+    ui.input.addEventListener("keydown", event => {
 
-            selectedParticipantId = null;
+        if (event.key === "Enter") {
+            event.preventDefault();
+            performSearch();
+        }
 
-            if (searchMode === "name") {
+    });
 
-                showNameSuggestions(
-                    searchInput.value.trim()
-                );
+    ui.searchButton.addEventListener(
+        "click",
+        performSearch
+    );
 
-            } else {
-
-                hideSuggestions();
-
-                searchInput.value = searchInput.value
-                    .replace(/\D/g, "")
-                    .slice(0, 10);
-
-            }
-
-        });
-
-        searchInput.addEventListener("keydown", event => {
-
-            if (event.key === "Enter") {
-                event.preventDefault();
-                performSearch();
-            }
-
-        });
-
-    } else {
-        console.error("HTML element #searchInput was not found.");
+    if (ui.backButton) {
+        ui.backButton.addEventListener("click", showSearchSection);
     }
 
-
-    if (searchButton) {
-        searchButton.addEventListener(
-            "click",
-            performSearch
-        );
-    } else {
-        console.error("HTML element #searchButton was not found.");
-    }
-
-
-    if (backButton) {
-        backButton.addEventListener(
-            "click",
-            showSearchSection
-        );
-    }
-
-
-    // IMPORTANT:
-    // Connect to the database even if an optional
-    // HTML button is missing.
+    changeSearchMode("name");
 
     connectToDatabase();
 
@@ -141,61 +130,38 @@ function initializePortal() {
 
 
 /* ---------------------------------------------------------
-   3. CONNECT TO ARCGIS FEATURE LAYER
+   5. CONNECT TO ARCGIS REST SERVICE
 --------------------------------------------------------- */
 
 function connectToDatabase() {
 
     setStatus("Connecting to NECTAR database. Please wait...");
 
-    if (typeof require !== "function") {
-
-        setStatus("ArcGIS API could not be loaded.");
-
-        console.error("ArcGIS require() is unavailable.");
-
-        return;
-
-    }
-
-
     require(
-        [
-            "esri/config",
-            "esri/layers/FeatureLayer"
-        ],
+        ["esri/request"],
 
-        async function(esriConfig, FeatureLayer) {
+        async function(esriRequest) {
+
+            request = esriRequest;
 
             try {
 
-                esriConfig.portalUrl =
-                    "https://pims.nectar.org.in/portal";
+                const metadata = await arcgisRequest(
+                    CONFIG.layerUrl,
+                    {}
+                );
 
-
-                participantLayer = new FeatureLayer({
-
-                    url: FEATURE_LAYER_URL,
-
-                    outFields: ["*"]
-
-                });
-
-
-                await participantLayer.load();
-
-
-                // Verify that all required database fields
-                // exist before allowing searches.
-
-                const availableFields =
-                    participantLayer.fields.map(
-                        field => field.name.toLowerCase()
+                if (!metadata.fields) {
+                    throw new Error(
+                        "The ArcGIS table metadata could not be retrieved."
                     );
+                }
 
+                const availableFields = metadata.fields.map(
+                    field => field.name.toLowerCase()
+                );
 
                 const requiredFields = Object.values(FIELDS);
-
 
                 const missingFields = requiredFields.filter(
                     field => !availableFields.includes(
@@ -203,41 +169,34 @@ function connectToDatabase() {
                     )
                 );
 
-
-                if (missingFields.length > 0) {
-
+                if (missingFields.length) {
                     throw new Error(
                         "Missing database fields: " +
                         missingFields.join(", ")
                     );
-
                 }
 
+                if (
+                    metadata.capabilities &&
+                    !metadata.capabilities.split(",")
+                        .map(value => value.trim().toLowerCase())
+                        .includes("query")
+                ) {
+                    throw new Error(
+                        "Query capability is not enabled."
+                    );
+                }
 
-                console.log(
-                    "NECTAR Feature Layer connected successfully."
-                );
+                participantLayer = metadata;
 
-                console.log(
-                    "Layer title:",
-                    participantLayer.title
-                );
-
-                console.log(
-                    "Layer URL:",
-                    participantLayer.url
-                );
-
-                console.log(
-                    "Confirmed database fields:",
-                    availableFields
-                );
-
+                console.log("NECTAR database connected.");
+                console.log("Layer:", metadata.name);
+                console.log("Object ID:", metadata.objectIdField);
+                console.log("Fields:", metadata.fields);
 
                 setStatus(
                     "Database connected successfully. You may now search."
                 );
-
 
             } catch (error) {
 
@@ -250,7 +209,7 @@ function connectToDatabase() {
 
                 setStatus(
                     "Database connection failed: " +
-                    (error.message || "Unknown error")
+                    error.message
                 );
 
             }
@@ -258,8 +217,6 @@ function connectToDatabase() {
         },
 
         function(error) {
-
-            participantLayer = null;
 
             console.error(
                 "ArcGIS module loading error:",
@@ -275,7 +232,39 @@ function connectToDatabase() {
 
 
 /* ---------------------------------------------------------
-   4. CHANGE SEARCH MODE
+   6. ARCGIS REST REQUEST
+--------------------------------------------------------- */
+
+async function arcgisRequest(url, query) {
+
+    const response = await request(url, {
+
+        query: {
+            ...query,
+            f: "json"
+        },
+
+        responseType: "json"
+
+    });
+
+    const data = response.data;
+
+    if (data.error) {
+
+        throw new Error(
+            data.error.message || "ArcGIS request failed."
+        );
+
+    }
+
+    return data;
+
+}
+
+
+/* ---------------------------------------------------------
+   7. CHANGE SEARCH MODE
 --------------------------------------------------------- */
 
 function changeSearchMode(mode) {
@@ -284,83 +273,68 @@ function changeSearchMode(mode) {
 
     selectedParticipantId = null;
 
-    const nameButton =
-        document.getElementById("nameModeButton");
+    if (!ui.input) return;
 
-    const phoneButton =
-        document.getElementById("phoneModeButton");
+    ui.input.value = "";
 
-    const searchInput =
-        document.getElementById("searchInput");
-
-    const searchLabel =
-        document.getElementById("searchLabel");
-
-    const helperText =
-        document.getElementById("helperText");
-
-
-    if (!searchInput) return;
-
-
-    searchInput.value = "";
-
-    hideSuggestions();
+    clearSuggestions();
 
     setStatus("");
 
+    if (ui.detailsSection) {
+        ui.detailsSection.hidden = true;
+    }
 
     if (mode === "name") {
 
-        if (nameButton) {
-            nameButton.classList.add("active");
-            nameButton.setAttribute("aria-pressed", "true");
+        if (ui.nameButton) {
+            ui.nameButton.classList.add("active");
+            ui.nameButton.setAttribute("aria-pressed", "true");
         }
 
-        if (phoneButton) {
-            phoneButton.classList.remove("active");
-            phoneButton.setAttribute("aria-pressed", "false");
+        if (ui.phoneButton) {
+            ui.phoneButton.classList.remove("active");
+            ui.phoneButton.setAttribute("aria-pressed", "false");
         }
 
-        if (searchLabel) {
-            searchLabel.textContent =
-                "Enter Participant Name";
+        if (ui.label) {
+            ui.label.textContent = "Enter Participant Name";
         }
 
-        searchInput.placeholder =
+        ui.input.placeholder =
             "Enter your first name or full name";
 
-        searchInput.setAttribute("inputmode", "text");
+        ui.input.setAttribute("inputmode", "text");
 
-        if (helperText) {
-            helperText.textContent =
+        if (ui.helper) {
+            ui.helper.textContent =
                 "You can search using your first name or full name.";
         }
 
     } else {
 
-        if (phoneButton) {
-            phoneButton.classList.add("active");
-            phoneButton.setAttribute("aria-pressed", "true");
+        if (ui.phoneButton) {
+            ui.phoneButton.classList.add("active");
+            ui.phoneButton.setAttribute("aria-pressed", "true");
         }
 
-        if (nameButton) {
-            nameButton.classList.remove("active");
-            nameButton.setAttribute("aria-pressed", "false");
+        if (ui.nameButton) {
+            ui.nameButton.classList.remove("active");
+            ui.nameButton.setAttribute("aria-pressed", "false");
         }
 
-        if (searchLabel) {
-            searchLabel.textContent =
+        if (ui.label) {
+            ui.label.textContent =
                 "Enter 10-Digit Phone Number";
         }
 
-        searchInput.placeholder =
+        ui.input.placeholder =
             "Enter your 10-digit registered phone number";
 
-        searchInput.setAttribute("inputmode", "numeric");
+        ui.input.setAttribute("inputmode", "numeric");
 
-        if (helperText) {
-            helperText.textContent =
+        if (ui.helper) {
+            ui.helper.textContent =
                 "Please enter exactly 10 digits.";
         }
 
@@ -370,129 +344,187 @@ function changeSearchMode(mode) {
 
 
 /* ---------------------------------------------------------
-   5. NAME SUGGESTIONS WHILE TYPING
+   8. HANDLE SEARCH INPUT
 --------------------------------------------------------- */
 
-async function showNameSuggestions(searchText) {
-
-    hideSuggestions();
-
-    if (!participantLayer || !searchText) {
-        return;
-    }
-
+function handleInput() {
 
     clearTimeout(suggestionTimer);
 
+    selectedParticipantId = null;
 
-    suggestionTimer = setTimeout(async () => {
+    const raw = ui.input.value.trim();
 
-        const requestId = ++searchRequestNumber;
+    const sequence = ++requestSequence;
 
-        try {
+    if (ui.detailsSection) {
+        ui.detailsSection.hidden = true;
+    }
 
-            const safeText =
-                searchText.replace(/'/g, "''");
+    if (searchMode === "phone") {
 
+        ui.input.value = raw.replace(/\D/g, "").slice(0, 10);
 
-            const query =
-                participantLayer.createQuery();
+        const digits = ui.input.value;
 
+        if (digits.length < 10) {
 
-            query.where =
-                `UPPER(${FIELDS.name}) LIKE '${safeText.toUpperCase()}%'`;
-
-
-            // Only retrieve the name and Object ID
-            // for the suggestion list.
-
-            query.outFields = [
-                FIELDS.name,
-                FIELDS.objectId
-            ];
-
-            query.returnGeometry = false;
-
-            query.orderByFields = [
-                FIELDS.name + " ASC"
-            ];
-
-            query.num = MAX_SUGGESTIONS;
-
-
-            const result =
-                await participantLayer.queryFeatures(query);
-
-
-            if (requestId !== searchRequestNumber) {
-                return;
-            }
-
-
-            displaySuggestions(result.features);
-
-
-        } catch (error) {
-
-            console.error(
-                "Name suggestion error:",
-                error
-            );
+            clearSuggestions();
 
             setStatus(
-                "Unable to retrieve name suggestions."
+                digits.length
+                    ? "Please enter all 10 digits of your registered phone number."
+                    : ""
             );
+
+            return;
 
         }
 
-    }, 250);
+        suggestionTimer = setTimeout(() => {
+            loadSuggestions(digits, sequence);
+        }, 300);
+
+    } else {
+
+        if (!raw) {
+
+            clearSuggestions();
+            setStatus("");
+
+            return;
+
+        }
+
+        suggestionTimer = setTimeout(() => {
+            loadSuggestions(raw, sequence);
+        }, 300);
+
+    }
 
 }
 
 
 /* ---------------------------------------------------------
-   6. DISPLAY NAME SUGGESTIONS
+   9. LOAD NAME / PHONE SUGGESTIONS
 --------------------------------------------------------- */
 
-function displaySuggestions(features) {
+async function loadSuggestions(value, sequence) {
 
-    const panel =
-        document.getElementById("suggestionPanel");
-
-    const list =
-        document.getElementById("suggestions");
-
-    const title =
-        document.getElementById("suggestionTitle");
-
-    const count =
-        document.getElementById("suggestionCount");
-
-
-    if (!panel || !list) {
-        console.error("Suggestion HTML elements are missing.");
+    if (!participantLayer) {
+        setStatus("Database is not connected. Please wait.");
         return;
     }
 
+    try {
 
-    list.innerHTML = "";
+        setStatus("Finding matching participants...");
+
+        let where;
+
+        if (searchMode === "name") {
+
+            const safeValue =
+                value.replace(/'/g, "''");
+
+            where =
+                `UPPER(${FIELDS.name}) LIKE '${safeValue.toUpperCase()}%'`;
+
+        } else {
+
+            // Exact 10-digit phone search.
+            // contact_number is a STRING field.
+
+            where =
+                `${FIELDS.phone} = '${value}'`;
+
+        }
 
 
-    if (!features || features.length === 0) {
+        const objectIdField =
+            participantLayer.objectIdField || FIELDS.objectId;
 
-        hideSuggestions();
 
+        const result = await arcgisRequest(
+            CONFIG.layerUrl + "/query",
+            {
+                where: where,
+
+                outFields:
+                    `${objectIdField},${FIELDS.name}`,
+
+                returnGeometry: false,
+
+                orderByFields:
+                    `${FIELDS.name} ASC`,
+
+                resultRecordCount:
+                    CONFIG.suggestionsLimit
+            }
+        );
+
+
+        if (sequence !== requestSequence) {
+            return;
+        }
+
+
+        const features = result.features || [];
+
+        renderSuggestions(features, objectIdField);
+
+
+        if (!features.length) {
+
+            setStatus(
+                "No matching participant found. Please check your details."
+            );
+
+        } else {
+
+            setStatus(
+                "Select the correct participant and click Search to view details."
+            );
+
+        }
+
+    } catch (error) {
+
+        console.error("Suggestion request error:", error);
+
+        setStatus(
+            "Unable to retrieve participant suggestions."
+        );
+
+    }
+
+}
+
+
+/* ---------------------------------------------------------
+   10. DISPLAY SUGGESTIONS
+--------------------------------------------------------- */
+
+function renderSuggestions(features, objectIdField) {
+
+    if (!ui.suggestions || !ui.suggestionPanel) return;
+
+    ui.suggestions.replaceChildren();
+
+    if (!features.length) {
+
+        clearSuggestions();
         return;
 
     }
 
-
-    if (title) {
-        title.textContent = "Matching Participants";
+    if (ui.suggestionTitle) {
+        ui.suggestionTitle.textContent =
+            "Matching Participants";
     }
 
-    if (count) {
-        count.textContent =
+    if (ui.suggestionCount) {
+        ui.suggestionCount.textContent =
             features.length + " found";
     }
 
@@ -501,36 +533,28 @@ function displaySuggestions(features) {
 
         const attributes = feature.attributes;
 
-        const name =
-            attributes[FIELDS.name];
+        const name = attributes[FIELDS.name];
 
-        const objectId =
-            attributes[FIELDS.objectId];
+        const objectId = attributes[objectIdField];
 
 
-        const suggestion =
-            document.createElement("button");
+        const button = document.createElement("button");
 
-        suggestion.type = "button";
+        button.type = "button";
 
-        suggestion.className = "suggestion-item";
+        button.className = "suggestion-item";
 
-        suggestion.textContent =
+        button.textContent =
             name || "Unnamed Participant";
 
 
-        suggestion.addEventListener("click", () => {
+        button.addEventListener("click", () => {
 
             selectedParticipantId = objectId;
 
-            const searchInput =
-                document.getElementById("searchInput");
+            ui.input.value = name || "";
 
-            if (searchInput) {
-                searchInput.value = name || "";
-            }
-
-            hideSuggestions();
+            ui.suggestionPanel.hidden = true;
 
             setStatus(
                 "Participant selected. Click Search to view details."
@@ -539,30 +563,35 @@ function displaySuggestions(features) {
         });
 
 
-        list.appendChild(suggestion);
+        ui.suggestions.appendChild(button);
 
     });
 
 
-    panel.hidden = false;
+    ui.suggestionPanel.hidden = false;
 
 }
 
 
-function hideSuggestions() {
+/* ---------------------------------------------------------
+   11. CLEAR SUGGESTIONS
+--------------------------------------------------------- */
 
-    const panel =
-        document.getElementById("suggestionPanel");
+function clearSuggestions() {
 
-    if (panel) {
-        panel.hidden = true;
+    if (ui.suggestions) {
+        ui.suggestions.replaceChildren();
+    }
+
+    if (ui.suggestionPanel) {
+        ui.suggestionPanel.hidden = true;
     }
 
 }
 
 
 /* ---------------------------------------------------------
-   7. SEARCH BUTTON
+   12. SEARCH BUTTON
 --------------------------------------------------------- */
 
 async function performSearch() {
@@ -577,163 +606,87 @@ async function performSearch() {
 
     }
 
+    const value = ui.input.value.trim();
 
-    const searchInput =
-        document.getElementById("searchInput");
+    if (!value) {
 
-
-    if (!searchInput) return;
-
-
-    const searchValue =
-        searchInput.value.trim();
-
-
-    hideSuggestions();
-
-
-    if (!searchValue) {
-
-        setStatus(
-            "Please enter your name or phone number."
-        );
+        setStatus("Please enter your name or phone number.");
 
         return;
 
     }
-
-
-    // If a name suggestion was selected,
-    // retrieve the complete participant record
-    // using its Object ID.
-
-    if (
-        searchMode === "name" &&
-        selectedParticipantId !== null
-    ) {
-
-        await getParticipantByObjectId(
-            selectedParticipantId
-        );
-
-        return;
-
-    }
-
 
     if (searchMode === "phone") {
 
-        await searchByPhone(searchValue);
+        if (!/^\d{10}$/.test(value)) {
 
-    } else {
-
-        await searchByName(searchValue);
-
-    }
-
-}
-
-
-/* ---------------------------------------------------------
-   8. RETRIEVE SELECTED PARTICIPANT
---------------------------------------------------------- */
-
-async function getParticipantByObjectId(objectId) {
-
-    try {
-
-        setStatus("Retrieving participant information...");
-
-
-        const query =
-            participantLayer.createQuery();
-
-
-        query.objectIds = [objectId];
-
-        query.outFields = ["*"];
-
-        query.returnGeometry = false;
-
-
-        const result =
-            await participantLayer.queryFeatures(query);
-
-
-        if (!result.features.length) {
-
-            setStatus(
-                "Participant record could not be retrieved."
-            );
+            setStatus("Please enter exactly 10 digits.");
 
             return;
 
         }
 
+        await searchByPhone(value);
 
-        displayParticipantDetails(
-            result.features[0]
-        );
-
-
-    } catch (error) {
-
-        console.error(
-            "Selected participant retrieval error:",
-            error
-        );
-
-        setStatus(
-            "Unable to retrieve participant information."
-        );
+        return;
 
     }
+
+
+    if (selectedParticipantId !== null) {
+
+        await fetchParticipant(selectedParticipantId);
+
+        return;
+
+    }
+
+
+    await searchByName(value);
 
 }
 
 
 /* ---------------------------------------------------------
-   9. SEARCH BY NAME
+   13. SEARCH BY NAME
 --------------------------------------------------------- */
 
-async function searchByName(searchValue) {
+async function searchByName(value) {
 
     try {
 
         setStatus("Searching participant records...");
 
+        const safeValue =
+            value.replace(/'/g, "''");
 
-        const safeText =
-            searchValue.replace(/'/g, "''");
-
-
-        const query =
-            participantLayer.createQuery();
+        const objectIdField =
+            participantLayer.objectIdField || FIELDS.objectId;
 
 
-        query.where =
-            `UPPER(${FIELDS.name}) LIKE '${safeText.toUpperCase()}%'`;
+        const result = await arcgisRequest(
+            CONFIG.layerUrl + "/query",
+            {
+                where:
+                    `UPPER(${FIELDS.name}) LIKE '${safeValue.toUpperCase()}%'`,
+
+                outFields:
+                    `${objectIdField},${FIELDS.name}`,
+
+                returnGeometry: false,
+
+                orderByFields:
+                    `${FIELDS.name} ASC`,
+
+                resultRecordCount: 50
+            }
+        );
 
 
-        query.outFields = [
-            FIELDS.name,
-            FIELDS.objectId
-        ];
-
-        query.returnGeometry = false;
-
-        query.orderByFields = [
-            FIELDS.name + " ASC"
-        ];
-
-        query.num = 50;
+        const features = result.features || [];
 
 
-        const result =
-            await participantLayer.queryFeatures(query);
-
-
-        if (result.features.length === 0) {
+        if (!features.length) {
 
             setStatus(
                 "No participant found. Please check the name and try again."
@@ -744,10 +697,11 @@ async function searchByName(searchValue) {
         }
 
 
-        if (result.features.length > 1) {
+        if (features.length > 1) {
 
-            displaySuggestions(
-                result.features.slice(0, MAX_SUGGESTIONS)
+            renderSuggestions(
+                features.slice(0, CONFIG.suggestionsLimit),
+                objectIdField
             );
 
             setStatus(
@@ -759,23 +713,16 @@ async function searchByName(searchValue) {
         }
 
 
-        const objectId =
-            result.features[0].attributes[FIELDS.objectId];
-
-
-        await getParticipantByObjectId(objectId);
+        await fetchParticipant(
+            features[0].attributes[objectIdField]
+        );
 
 
     } catch (error) {
 
-        console.error(
-            "Name search error:",
-            error
-        );
+        console.error("Name search error:", error);
 
-        setStatus(
-            "Error while searching participant records."
-        );
+        setStatus("Unable to search participant records.");
 
     }
 
@@ -783,53 +730,37 @@ async function searchByName(searchValue) {
 
 
 /* ---------------------------------------------------------
-   10. SEARCH BY PHONE NUMBER
+   14. SEARCH BY PHONE
 --------------------------------------------------------- */
 
 async function searchByPhone(phoneNumber) {
-
-    if (!/^\d{10}$/.test(phoneNumber)) {
-
-        setStatus(
-            "Please enter exactly 10 digits."
-        );
-
-        return;
-
-    }
-
 
     try {
 
         setStatus("Searching participant records...");
 
+        const result = await arcgisRequest(
+            CONFIG.layerUrl + "/query",
+            {
+                where:
+                    `${FIELDS.phone} = '${phoneNumber}'`,
 
-        const query =
-            participantLayer.createQuery();
+                outFields: "*",
 
+                returnGeometry: false,
 
-        // contact_number is confirmed as a STRING field.
-
-        query.where =
-            `${FIELDS.phone} = '${phoneNumber}'`;
-
-
-        query.outFields = ["*"];
-
-        query.returnGeometry = false;
-
-        query.num = 2;
+                resultRecordCount: 2
+            }
+        );
 
 
-        const result =
-            await participantLayer.queryFeatures(query);
+        const features = result.features || [];
 
 
-        if (result.features.length === 0) {
+        if (!features.length) {
 
             setStatus(
-                "No participant found with this phone number. " +
-                "Please check the number and try again."
+                "No participant found with this phone number. Please check the number and try again."
             );
 
             return;
@@ -837,11 +768,10 @@ async function searchByPhone(phoneNumber) {
         }
 
 
-        if (result.features.length > 1) {
+        if (features.length > 1) {
 
             setStatus(
-                "Multiple records found for this number. " +
-                "Please contact the organising team."
+                "Multiple records found for this number. Please contact the organising team."
             );
 
             return;
@@ -850,20 +780,15 @@ async function searchByPhone(phoneNumber) {
 
 
         displayParticipantDetails(
-            result.features[0]
+            features[0].attributes
         );
 
 
     } catch (error) {
 
-        console.error(
-            "Phone search error:",
-            error
-        );
+        console.error("Phone search error:", error);
 
-        setStatus(
-            "Unable to search using this phone number."
-        );
+        setStatus("Unable to search using this phone number.");
 
     }
 
@@ -871,197 +796,173 @@ async function searchByPhone(phoneNumber) {
 
 
 /* ---------------------------------------------------------
-   11. PARTICIPANT DETAILS
+   15. FETCH COMPLETE PARTICIPANT RECORD
 --------------------------------------------------------- */
 
-function displayParticipantDetails(feature) {
+async function fetchParticipant(objectId) {
 
-    const attributes =
-        feature.attributes;
+    try {
+
+        setStatus("Retrieving participant information...");
+
+        const objectIdField =
+            participantLayer.objectIdField || FIELDS.objectId;
 
 
-    // Exactly 11 fields are displayed.
-    // Contact number used for searching is NOT displayed.
+        const result = await arcgisRequest(
+            CONFIG.layerUrl + "/query",
+            {
+                where:
+                    `${objectIdField} = ${Number(objectId)}`,
+
+                outFields: "*",
+
+                returnGeometry: false,
+
+                resultRecordCount: 1
+            }
+        );
+
+
+        const feature = result.features?.[0];
+
+        if (!feature) {
+
+            setStatus("Participant record could not be retrieved.");
+
+            return;
+
+        }
+
+
+        displayParticipantDetails(
+            feature.attributes
+        );
+
+
+    } catch (error) {
+
+        console.error("Participant retrieval error:", error);
+
+        setStatus("Unable to retrieve participant information.");
+
+    }
+
+}
+
+
+/* ---------------------------------------------------------
+   16. DISPLAY EXACTLY 11 PARTICIPANT FIELDS
+--------------------------------------------------------- */
+
+function displayParticipantDetails(attributes) {
+
+    if (!ui.recordCard) return;
+
+    ui.recordCard.replaceChildren();
+
 
     const fields = [
 
-        {
-            label: "Name",
-            key: FIELDS.name
-        },
+        { label: "Name", key: FIELDS.name },
 
-        {
-            label: "Affiliation",
-            key: FIELDS.affiliation
-        },
+        { label: "Affiliation", key: FIELDS.affiliation },
 
-        {
-            label: "Arrival date and time",
-            key: FIELDS.arrivalDateTime
-        },
+        { label: "Arrival date and time", key: FIELDS.arrival },
 
-        {
-            label: "Arrival Destination",
-            key: FIELDS.arrivalDestination
-        },
+        { label: "Arrival Destination", key: FIELDS.destination },
 
-        {
-            label: "Hotel accommodation",
-            key: FIELDS.hotel
-        },
+        { label: "Hotel accommodation", key: FIELDS.hotel },
 
-        {
-            label: "Check-in date",
-            key: FIELDS.checkIn
-        },
+        { label: "Check-in date", key: FIELDS.checkIn },
 
-        {
-            label: "Check-out date",
-            key: FIELDS.checkOut
-        },
+        { label: "Check-out date", key: FIELDS.checkOut },
 
-        {
-            label: "Departure date and time",
-            key: FIELDS.departureDateTime
-        },
+        { label: "Departure date and time", key: FIELDS.departure },
 
-        {
-            label: "Drop Location (For Departure)",
-            key: FIELDS.dropLocation
-        },
+        { label: "Drop Location (For Departure)", key: FIELDS.dropLocation },
 
-        {
-            label: "Liaison Officer",
-            key: FIELDS.liaisonOfficer
-        },
+        { label: "Liaison Officer", key: FIELDS.liaison },
 
-        {
-            label: "Liaison Officer Contact",
-            key: FIELDS.liaisonContact
-        }
+        { label: "Liaison Officer Contact", key: FIELDS.liaisonContact }
 
     ];
 
 
-    const recordCard =
-        document.getElementById("recordCard");
+    const top = document.createElement("div");
+
+    top.className = "record-top";
 
 
-    if (!recordCard) {
+    const heading = document.createElement("h3");
 
-        console.error("HTML element #recordCard was not found.");
+    heading.textContent = "Participant Information";
 
-        return;
+    top.appendChild(heading);
 
-    }
-
-
-    recordCard.innerHTML = "";
+    ui.recordCard.appendChild(top);
 
 
-    const recordTop =
-        document.createElement("div");
+    const grid = document.createElement("div");
 
-    recordTop.className = "record-top";
-
-
-    const heading =
-        document.createElement("h3");
-
-    heading.textContent =
-        "Participant Information";
+    grid.className = "field-grid";
 
 
-    recordTop.appendChild(heading);
+    fields.forEach(field => {
 
-    recordCard.appendChild(recordTop);
+        const item = document.createElement("div");
 
-
-    const fieldGrid =
-        document.createElement("div");
-
-    fieldGrid.className = "field-grid";
+        item.className = "field-item";
 
 
-    fields.forEach(item => {
+        const label = document.createElement("div");
 
-        const fieldItem =
-            document.createElement("div");
+        label.className = "field-name";
 
-        fieldItem.className = "field-item";
-
-
-        const fieldName =
-            document.createElement("div");
-
-        fieldName.className = "field-name";
-
-        fieldName.textContent =
-            item.label;
+        label.textContent = field.label;
 
 
-        const fieldValue =
-            document.createElement("div");
+        const valueElement = document.createElement("div");
 
-        fieldValue.className = "field-value";
-
-
-        let value =
-            attributes[item.key];
+        valueElement.className = "field-value";
 
 
-        if (
-            value === null ||
-            value === undefined ||
-            String(value).trim() === ""
-        ) {
+        const rawValue = attributes[field.key];
 
-            value = "Data not available";
-
-        } else {
-
-            value = formatFieldValue(
-                value,
-                item.key
-            );
-
-        }
+        const value =
+            rawValue === null ||
+            rawValue === undefined ||
+            String(rawValue).trim() === ""
+                ? "Data not available"
+                : String(rawValue);
 
 
-        fieldValue.textContent =
-            value;
+        valueElement.textContent = value;
 
 
-        fieldItem.appendChild(fieldName);
+        item.appendChild(label);
 
-        fieldItem.appendChild(fieldValue);
+        item.appendChild(valueElement);
 
-        fieldGrid.appendChild(fieldItem);
+        grid.appendChild(item);
 
     });
 
 
-    recordCard.appendChild(fieldGrid);
+    ui.recordCard.appendChild(grid);
 
 
-    const searchSection =
-        document.getElementById("searchSection");
-
-    const detailsSection =
-        document.getElementById("detailsSection");
-
-
-    if (searchSection) {
-        searchSection.hidden = true;
+    if (ui.searchSection) {
+        ui.searchSection.hidden = true;
     }
 
-    if (detailsSection) {
-        detailsSection.hidden = false;
+    if (ui.detailsSection) {
+        ui.detailsSection.hidden = false;
     }
 
+    clearSuggestions();
 
     setStatus("");
-
 
     window.scrollTo({
         top: 0,
@@ -1072,69 +973,29 @@ function displayParticipantDetails(feature) {
 
 
 /* ---------------------------------------------------------
-   12. FORMAT FIELD VALUES
---------------------------------------------------------- */
-
-function formatFieldValue(value, fieldName) {
-
-    if (
-        value === null ||
-        value === undefined ||
-        String(value).trim() === ""
-    ) {
-
-        return "Data not available";
-
-    }
-
-
-    // Your arrival, departure and accommodation date
-    // fields are stored as STRING fields.
-    // Therefore, preserve their original database values.
-
-    // Liaison Officer Contact is a DOUBLE field.
-    // String conversion avoids unwanted thousands separators.
-
-    return String(value);
-
-}
-
-
-/* ---------------------------------------------------------
-   13. BACK TO SEARCH
+   17. BACK TO SEARCH
 --------------------------------------------------------- */
 
 function showSearchSection() {
 
-    const detailsSection =
-        document.getElementById("detailsSection");
-
-    const searchSection =
-        document.getElementById("searchSection");
-
-    const searchInput =
-        document.getElementById("searchInput");
-
-
-    if (detailsSection) {
-        detailsSection.hidden = true;
+    if (ui.detailsSection) {
+        ui.detailsSection.hidden = true;
     }
 
-    if (searchSection) {
-        searchSection.hidden = false;
+    if (ui.searchSection) {
+        ui.searchSection.hidden = false;
     }
 
-    if (searchInput) {
-        searchInput.value = "";
+    if (ui.input) {
+        ui.input.value = "";
+        ui.input.focus();
     }
-
 
     selectedParticipantId = null;
 
-    hideSuggestions();
+    clearSuggestions();
 
     setStatus("");
-
 
     window.scrollTo({
         top: 0,
@@ -1145,23 +1006,20 @@ function showSearchSection() {
 
 
 /* ---------------------------------------------------------
-   14. STATUS MESSAGE
+   18. STATUS MESSAGE
 --------------------------------------------------------- */
 
 function setStatus(message) {
 
-    const status =
-        document.getElementById("status");
+    if (!ui.status) return;
 
-    if (status) {
-        status.textContent = message;
-    }
+    ui.status.textContent = message;
 
 }
 
 
 /* ---------------------------------------------------------
-   15. START PORTAL
+   19. START PORTAL
 --------------------------------------------------------- */
 
 if (document.readyState === "loading") {
