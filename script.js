@@ -9,7 +9,7 @@
 
 const CONFIG = {
   // Example: "https://your-server.example.com/server/rest/services/Event/FeatureServer/0"
-  FEATURE_LAYER_URL: "PASTE_YOUR_ARCGIS_FEATURE_LAYER_URL_HERE",
+  FEATURE_LAYER_URL: "https://pims.nectar.org.in/server/rest/services/Hosted/Delegate_student_accommodation_New_List/FeatureServer",
 
   // These must be the actual ArcGIS field names, not necessarily their aliases.
   FIELDS: {
