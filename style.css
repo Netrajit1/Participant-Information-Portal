@@ -1,10 +1,14 @@
 
-/* =========================================
+/* =====================================================
    NECTAR PARTICIPANT INFORMATION PORTAL
-   Main Stylesheet: style.css
-========================================= */
+   Corrected Main Stylesheet
+   ArcGIS Experience Builder Embed
+===================================================== */
 
-/* ---------- UNIVERSAL SETTINGS ---------- */
+
+/* =====================================================
+   1. UNIVERSAL SETTINGS
+===================================================== */
 
 * {
     margin: 0;
@@ -15,228 +19,314 @@
 html {
     width: 100%;
     min-height: 100%;
+    overflow-x: hidden;
     scroll-behavior: smooth;
 }
 
 body {
     width: 100%;
-    min-height: 100vh;
+    min-height: 100%;
+    margin: 0;
+    padding: 20px 14px;
+    overflow-x: hidden;
+
     font-family: "Segoe UI", Arial, sans-serif;
-    background: linear-gradient(135deg, #f2f5fa 0%, #e8eef7 100%);
-    color: #17243a;
-    padding: 28px 18px;
+    color: #24354b;
+
+    background: linear-gradient(
+        135deg,
+        #f2f5fa 0%,
+        #eaf0f8 100%
+    );
+}
+
+/* Important: allow JavaScript to show/hide sections */
+[hidden] {
+    display: none !important;
 }
 
 
-/* ---------- MAIN CONTAINER ---------- */
+/* =====================================================
+   2. MAIN PAGE CONTAINER
+===================================================== */
 
-.portal-container {
+.page-container {
     width: 100%;
-    max-width: 1050px;
+    max-width: 900px;
     margin: 0 auto;
+    min-width: 0;
 }
 
 
-/* ---------- HEADER ---------- */
+/* =====================================================
+   3. MAIN HEADER
+===================================================== */
 
-.portal-header {
+.main-header {
+    width: 100%;
     text-align: center;
-    margin-bottom: 30px;
+    margin-bottom: 23px;
 }
 
-.portal-header h1 {
-    font-size: clamp(25px, 4vw, 36px);
-    font-weight: 750;
+.main-title {
     color: #0b356f;
-    letter-spacing: -0.6px;
-    line-height: 1.25;
-    margin-bottom: 10px;
+    font-size: clamp(24px, 3.5vw, 32px);
+    font-weight: 750;
+    line-height: 1.3;
+    letter-spacing: -0.5px;
+    margin-bottom: 7px;
 }
 
-.portal-header p {
-    font-size: 15px;
-    color: #68768b;
-    line-height: 1.6;
+.main-subtitle {
+    color: #68788e;
+    font-size: 14px;
+    line-height: 1.5;
 }
 
 
-/* ---------- SEARCH CARD ---------- */
+/* =====================================================
+   4. SEARCH SECTION
+===================================================== */
+
+.search-section {
+    width: 100%;
+    min-width: 0;
+}
 
 .search-card {
-    position: relative;
     width: 100%;
+    min-width: 0;
+    padding: 24px;
+
     background: #ffffff;
     border: 1px solid #e1e8f1;
-    border-radius: 16px;
-    padding: 26px;
-    box-shadow: 0 8px 28px rgba(18, 45, 82, 0.07);
-    margin-bottom: 24px;
+    border-radius: 13px;
+
+    box-shadow: 0 5px 20px rgba(18, 45, 82, 0.055);
+}
+
+.search-card h2 {
+    color: #173d6d;
+    font-size: 19px;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.search-description {
+    color: #77869a;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 20px;
 }
 
 
-/* ---------- SEARCH MODE BUTTONS ---------- */
+/* =====================================================
+   5. SEARCH MODE BUTTONS
+===================================================== */
 
 .search-mode {
     display: flex;
-    gap: 10px;
-    margin-bottom: 22px;
+    width: 100%;
+    gap: 9px;
+    margin-bottom: 19px;
 }
 
-.search-mode button {
+.mode-button {
     flex: 1;
-    min-height: 44px;
-    border: 1px solid #d9e2ef;
-    border-radius: 9px;
-    background: #f7f9fc;
-    color: #52647c;
-    font-size: 14px;
+    min-width: 0;
+    min-height: 43px;
+
+    padding: 9px 12px;
+
+    border: 1px solid #dce5ef;
+    border-radius: 8px;
+
+    background: #f6f8fb;
+    color: #53657d;
+
+    font-family: inherit;
+    font-size: 13px;
     font-weight: 650;
+
     cursor: pointer;
+
     transition: all 0.2s ease;
 }
 
-.search-mode button:hover {
-    background: #edf3fb;
-    border-color: #9eb7d9;
+.mode-button:hover {
+    background: #edf3fa;
+    border-color: #a9bfd8;
 }
 
-.search-mode button.active {
+.mode-button.active {
+    color: #ffffff;
     background: #0b356f;
     border-color: #0b356f;
-    color: #ffffff;
+}
+
+.mode-button:focus-visible {
+    outline: 3px solid rgba(23, 98, 169, 0.2);
+    outline-offset: 2px;
 }
 
 
-/* ---------- SEARCH LABEL ---------- */
+/* =====================================================
+   6. SEARCH INPUT AREA
+===================================================== */
 
-.search-label {
-    display: block;
-    font-size: 14px;
-    font-weight: 700;
-    color: #263b58;
-    margin-bottom: 9px;
-}
-
-
-/* ---------- SEARCH INPUT ---------- */
-
-.search-input-wrapper {
-    position: relative;
+.search-input-area {
     width: 100%;
+    min-width: 0;
+}
+
+#searchLabel {
+    display: block;
+    margin-bottom: 8px;
+
+    color: #344b67;
+    font-size: 13px;
+    font-weight: 700;
 }
 
 #searchInput {
+    display: block;
     width: 100%;
-    height: 54px;
-    padding: 0 17px;
-    border: 1.5px solid #d7e0ec;
-    border-radius: 10px;
+    max-width: 100%;
+    height: 49px;
+
+    padding: 0 15px;
+
+    border: 1px solid #d5dfeb;
+    border-radius: 8px;
+
     outline: none;
     background: #ffffff;
-    color: #1b2d46;
+
+    color: #20344e;
     font-family: inherit;
-    font-size: 15px;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    font-size: 14px;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 #searchInput::placeholder {
     color: #a0adbd;
+    opacity: 1;
 }
 
 #searchInput:focus {
     border-color: #1762a9;
-    box-shadow: 0 0 0 4px rgba(23, 98, 169, 0.10);
+    box-shadow: 0 0 0 3px rgba(23, 98, 169, 0.09);
 }
 
+.helper-text {
+    margin-top: 8px;
 
-/* ---------- HELPER TEXT ---------- */
-
-#helperText {
-    display: block;
-    margin-top: 10px;
-    color: #7b899b;
-    font-size: 12.5px;
+    color: #8290a2;
+    font-size: 11.5px;
     line-height: 1.5;
 }
 
 
-/* ---------- STATUS MESSAGE ---------- */
+/* =====================================================
+   7. STATUS MESSAGE
+===================================================== */
 
-#status {
-    display: none;
-    padding: 12px 15px;
-    margin-top: 16px;
-    border-radius: 8px;
-    font-size: 13px;
-    line-height: 1.5;
+.status {
+    width: 100%;
+    margin-top: 14px;
+    padding: 10px 13px;
+
+    border-radius: 7px;
+
+    font-size: 12px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
 }
 
-#status:not(:empty) {
-    display: block;
-}
-
-#status.success {
+.status.success {
     color: #17633c;
-    background: #eaf7ef;
-    border: 1px solid #c8ead5;
+    background: #edf8f1;
+    border: 1px solid #cfe9d8;
 }
 
-#status.error {
+.status.error {
     color: #a52c2c;
-    background: #fff0f0;
-    border: 1px solid #f1cccc;
+    background: #fff1f1;
+    border: 1px solid #f0d0d0;
 }
 
 
-/* ---------- SUGGESTION PANEL ---------- */
+/* =====================================================
+   8. SUGGESTION PANEL
+===================================================== */
 
-#suggestionPanel {
-    display: none;
-    margin-top: 15px;
+.suggestion-panel {
+    width: 100%;
+    min-width: 0;
+    margin-top: 16px;
+
     background: #ffffff;
     border: 1px solid #e0e7f0;
-    border-radius: 11px;
-    overflow: hidden;
-    box-shadow: 0 8px 22px rgba(15, 40, 75, 0.08);
-}
+    border-radius: 10px;
 
-#suggestionPanel:not(:empty) {
-    /* Panel visibility is controlled by JavaScript. */
+    overflow: hidden;
+
+    box-shadow: 0 5px 18px rgba(15, 40, 75, 0.055);
 }
 
 .suggestion-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
     padding: 12px 16px;
+
     background: #f5f8fc;
     border-bottom: 1px solid #e5ebf3;
 }
 
 #suggestionTitle {
+    color: #344a67;
     font-size: 13px;
     font-weight: 700;
-    color: #344a67;
 }
 
 #suggestionCount {
+    color: #8290a2;
     font-size: 11px;
-    color: #8492a5;
+    white-space: nowrap;
 }
 
 
-/* ---------- INDIVIDUAL SUGGESTIONS ---------- */
+/* =====================================================
+   9. SUGGESTION LIST
+===================================================== */
+
+.suggestions-list {
+    width: 100%;
+}
 
 .suggestion {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
     width: 100%;
-    padding: 15px 17px;
+    min-height: 48px;
+
+    padding: 12px 16px;
+
     border: none;
     border-bottom: 1px solid #edf0f5;
+
     background: #ffffff;
     text-align: left;
+
     cursor: pointer;
     transition: background 0.2s ease;
 }
@@ -250,329 +340,486 @@ body {
 }
 
 .suggestion-name {
-    font-size: 14px;
-    font-weight: 600;
+    min-width: 0;
+
     color: #203b5d;
+    font-size: 13px;
+    font-weight: 600;
+
+    overflow-wrap: anywhere;
 }
 
 .suggestion-arrow {
+    flex-shrink: 0;
+
     color: #4776ad;
-    font-size: 19px;
+    font-size: 20px;
+    line-height: 1;
+
     transition: transform 0.2s ease;
 }
 
 .suggestion:hover .suggestion-arrow {
-    transform: translateX(4px);
+    transform: translateX(3px);
 }
 
 .no-suggestions {
-    padding: 18px;
-    text-align: center;
+    padding: 17px;
+
     color: #8492a5;
-    font-size: 13px;
+    font-size: 12px;
+    text-align: center;
 }
 
 
-/* ---------- PARTICIPANT DETAILS ---------- */
+/* =====================================================
+   10. PARTICIPANT DETAILS SECTION
+===================================================== */
 
-#detailsSection {
-    display: none;
+.details-section {
     width: 100%;
-    margin-top: 25px;
+    min-width: 0;
+    margin-top: 22px;
 }
 
-#recordCard {
+.details-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    margin-bottom: 13px;
+}
+
+.details-header h2 {
+    color: #0b356f;
+    font-size: 18px;
+    font-weight: 750;
+}
+
+.details-header p {
+    margin-top: 4px;
+
+    color: #7b899b;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+
+/* =====================================================
+   11. RECORD CARD
+===================================================== */
+
+.record-card {
     width: 100%;
+    min-width: 0;
+
     background: #ffffff;
     border: 1px solid #e0e7f0;
-    border-radius: 16px;
+    border-radius: 12px;
+
     overflow: hidden;
-    box-shadow: 0 8px 28px rgba(18, 45, 82, 0.07);
+
+    box-shadow: 0 5px 20px rgba(18, 45, 82, 0.055);
 }
 
 
-/* ---------- RECORD HEADER ---------- */
+/* =====================================================
+   12. RECORD HEADER
+===================================================== */
 
 .record-top {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 20px 24px;
-    background: linear-gradient(110deg, #0b356f, #15528f);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+
+    width: 100%;
+    padding: 17px 21px;
+
+    background: linear-gradient(
+        110deg,
+        #0b356f,
+        #15528f
+    );
+
     color: #ffffff;
 }
 
-.record-top h2 {
-    font-size: 18px;
-    font-weight: 700;
+.record-top h3 {
     color: #ffffff;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
 }
 
 .record-top p {
-    margin-top: 4px;
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.78);
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 11.5px;
+    line-height: 1.5;
 }
 
 
-/* ---------- DETAILS GRID ---------- */
+/* =====================================================
+   13. PARTICIPANT FIELD GRID
+===================================================== */
 
 .field-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0;
-    padding: 12px 24px 20px;
+
+    width: 100%;
+    padding: 8px 20px 15px;
 }
 
 .field-item {
     min-width: 0;
-    padding: 17px 12px;
-    border-bottom: 1px solid #edf0f5;
-}
+    padding: 14px 11px;
 
-.field-item:nth-last-child(-n+2) {
-    border-bottom: none;
+    border-bottom: 1px solid #edf0f5;
 }
 
 .field-name {
     display: block;
-    margin-bottom: 8px;
-    color: #718198;
-    font-size: 12px;
-    font-weight: 650;
-    letter-spacing: 0.2px;
+    margin-bottom: 6px;
+
+    color: #78879b;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.35px;
     text-transform: uppercase;
+
+    line-height: 1.5;
 }
 
 .field-value {
     display: block;
-    color: #1c304b;
-    font-size: 14px;
+
+    color: #20344e;
+    font-size: 13px;
     font-weight: 600;
     line-height: 1.6;
+
     overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+/* Remove unnecessary bottom border from final row */
+.field-item:nth-last-child(-n+2) {
+    border-bottom: none;
 }
 
 
-/* ---------- BACK BUTTON ---------- */
+/* =====================================================
+   14. BACK TO SEARCH BUTTON
+===================================================== */
 
-#backButton {
+.back-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    min-height: 40px;
-    margin: 18px 24px 22px;
-    padding: 0 17px;
+
+    min-height: 37px;
+    padding: 0 14px;
+
     border: 1px solid #d6e0ed;
-    border-radius: 8px;
-    background: #f5f8fc;
+    border-radius: 7px;
+
+    background: #ffffff;
     color: #24476e;
+
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 650;
+
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
-#backButton:hover {
-    background: #eaf1fa;
+.back-button:hover {
+    background: #edf3fa;
     border-color: #a9bfdc;
 }
 
 
-/* ---------- PARTICIPANT SUPPORT SECTION ---------- */
+/* =====================================================
+   15. P.S. PARTICIPANT SUPPORT SECTION
+===================================================== */
 
-.support-section {
+.ps-section {
     width: 100%;
-    margin-top: 28px;
-    padding: 24px 26px;
+    min-width: 0;
+    margin-top: 19px;
+}
+
+.ps-card {
+    width: 100%;
+    min-width: 0;
+
+    padding: 16px 19px;
+
     background: #ffffff;
+
     border: 1px solid #e1e8f1;
-    border-left: 4px solid #0b356f;
-    border-radius: 12px;
-    box-shadow: 0 5px 20px rgba(18, 45, 82, 0.045);
+    border-left: 3px solid #0b356f;
+
+    border-radius: 9px;
+
+    box-shadow: 0 3px 13px rgba(18, 45, 82, 0.035);
+
+    overflow-wrap: anywhere;
 }
 
-.support-section h2 {
-    margin-bottom: 13px;
-    color: #0b356f;
-    font-size: 17px;
-    font-weight: 750;
-}
-
-.support-section p {
+.ps-card h2 {
     margin-bottom: 9px;
-    color: #64748a;
+
+    color: #24466f;
     font-size: 13px;
-    line-height: 1.75;
+    font-weight: 700;
+    line-height: 1.5;
 }
 
-.support-section p:last-child {
+.ps-card ul {
+    width: 100%;
+    padding-left: 17px;
+    margin: 0;
+}
+
+.ps-card li {
+    padding-left: 2px;
+    margin-bottom: 5px;
+
+    color: #68788d;
+    font-size: 10.5px;
+    font-weight: 400;
+    line-height: 1.55;
+
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+.ps-card li:last-child {
     margin-bottom: 0;
 }
 
-.support-section strong {
-    color: #344b68;
-}
 
+/* =====================================================
+   16. FOOTER
+===================================================== */
 
-/* ---------- FOOTER ---------- */
+.page-footer {
+    width: 100%;
+    padding: 16px 8px 3px;
 
-.portal-footer {
-    padding: 22px 10px 5px;
     text-align: center;
+
     color: #8b98a9;
-    font-size: 11px;
-    line-height: 1.6;
+    font-size: 10px;
+    line-height: 1.5;
 }
 
 
-/* =========================================
-   RESPONSIVE DESIGN
-========================================= */
-
-/* ---------- TABLET ---------- */
+/* =====================================================
+   17. TABLET RESPONSIVENESS
+===================================================== */
 
 @media (max-width: 768px) {
 
     body {
-        padding: 20px 14px;
+        padding: 17px 12px;
     }
 
-    .portal-header {
-        margin-bottom: 23px;
+    .main-header {
+        margin-bottom: 19px;
     }
 
     .search-card {
-        padding: 21px;
+        padding: 20px;
     }
 
     .field-grid {
-        padding: 8px 17px 16px;
+        padding: 7px 15px 12px;
     }
 
     .field-item {
-        padding: 15px 9px;
+        padding: 13px 9px;
     }
 
-    .support-section {
-        padding: 21px;
+    .ps-card {
+        padding: 15px 17px;
     }
+
 }
 
 
-/* ---------- MOBILE ---------- */
+/* =====================================================
+   18. MOBILE RESPONSIVENESS
+===================================================== */
 
 @media (max-width: 520px) {
 
     body {
-        padding: 15px 10px;
+        padding: 13px 9px;
     }
 
-    .portal-header h1 {
-        font-size: 25px;
-        line-height: 1.3;
+    .main-title {
+        font-size: 23px;
     }
 
-    .portal-header p {
-        font-size: 13px;
+    .main-subtitle {
+        font-size: 12px;
+    }
+
+    .main-header {
+        margin-bottom: 16px;
     }
 
     .search-card {
-        padding: 17px;
-        border-radius: 13px;
+        padding: 16px;
+        border-radius: 10px;
+    }
+
+    .search-card h2 {
+        font-size: 17px;
+    }
+
+    .search-description {
+        font-size: 12px;
+        margin-bottom: 16px;
     }
 
     .search-mode {
         gap: 7px;
+        margin-bottom: 16px;
     }
 
-    .search-mode button {
-        min-height: 42px;
-        font-size: 12px;
-    }
-
-    #searchInput {
-        height: 50px;
-        font-size: 14px;
-    }
-
-    .suggestion {
-        padding: 14px;
-    }
-
-    .suggestion-name {
-        font-size: 13px;
-    }
-
-    .record-top {
-        padding: 17px;
-    }
-
-    .record-top h2 {
-        font-size: 16px;
-    }
-
-    /* One column for participant details on mobile */
-    .field-grid {
-        grid-template-columns: 1fr;
-        padding: 7px 17px 14px;
-    }
-
-    .field-item {
-        padding: 14px 5px;
-        border-bottom: 1px solid #edf0f5 !important;
-    }
-
-    .field-item:last-child {
-        border-bottom: none !important;
-    }
-
-    .field-name {
+    .mode-button {
+        min-height: 41px;
+        padding: 8px 6px;
         font-size: 11px;
     }
 
-    .field-value {
+    #searchInput {
+        height: 46px;
         font-size: 13px;
     }
 
-    #backButton {
-        margin: 15px 17px 18px;
+    .suggestion-header {
+        padding: 11px 13px;
     }
 
-    .support-section {
-        padding: 18px;
+    .suggestion {
+        padding: 12px 13px;
     }
 
-    .support-section h2 {
+    .details-header h2 {
         font-size: 16px;
     }
 
-    .support-section p {
+    .details-header {
+        align-items: flex-start;
+    }
+
+    .field-grid {
+        grid-template-columns: 1fr;
+        padding: 5px 15px 10px;
+    }
+
+    .field-item {
+        padding: 12px 5px;
+        border-bottom: 1px solid #edf0f5;
+    }
+
+    .field-item:last-child {
+        border-bottom: none;
+    }
+
+    .field-name {
+        font-size: 10px;
+    }
+
+    .field-value {
         font-size: 12.5px;
     }
+
+    .record-top {
+        padding: 15px 17px;
+    }
+
+    .record-top h3 {
+        font-size: 15px;
+    }
+
+    .back-button {
+        min-height: 35px;
+        font-size: 11px;
+    }
+
+    /* Compact and professional P.S. section */
+    .ps-section {
+        margin-top: 15px;
+    }
+
+    .ps-card {
+        padding: 13px 14px;
+    }
+
+    .ps-card h2 {
+        font-size: 12px;
+        margin-bottom: 7px;
+    }
+
+    .ps-card ul {
+        padding-left: 15px;
+    }
+
+    .ps-card li {
+        font-size: 10px;
+        line-height: 1.5;
+        margin-bottom: 4px;
+    }
+
+    .page-footer {
+        padding-top: 13px;
+    }
+
 }
 
 
-/* ---------- SMALL MOBILE ---------- */
+/* =====================================================
+   19. VERY SMALL EMBED WIDTH
+===================================================== */
 
 @media (max-width: 350px) {
 
-    .portal-header h1 {
-        font-size: 22px;
+    body {
+        padding: 10px 7px;
+    }
+
+    .main-title {
+        font-size: 21px;
     }
 
     .search-card {
         padding: 13px;
     }
 
-    .search-mode button {
+    .mode-button {
+        font-size: 10px;
+    }
+
+    .ps-card {
+        padding: 11px 12px;
+    }
+
+    .ps-card h2 {
         font-size: 11px;
     }
 
-    .support-section {
-        padding: 15px;
+    .ps-card li {
+        font-size: 9.5px;
     }
+
 }
