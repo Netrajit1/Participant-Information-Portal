@@ -215,7 +215,7 @@ function setMode(mode) {
             CONFIG.maximumPhoneLength;
 
         elements.helperText.textContent =
-            "Enter 8 to 13 digits of your registered contact number, including country code if applicable.";
+            "Enter 8 to 13 digits of your registered contact number, excluding country code.";
 
         elements.suggestionTitle.textContent =
             "Search Result";
